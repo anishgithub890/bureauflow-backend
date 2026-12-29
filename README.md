@@ -2,7 +2,7 @@
 
 Procurement control for small companies: from request to resolution. This repository holds the Go API and worker, and the API contract the frontend will be generated from. It is under construction; see the [documentation](docs/README.md) and the [specification](BureauFlow_v2_Master_Specification.md).
 
-**Status:** all endpoints in the current API contract work. You can create organizations, invite members, assign roles, manage projects, sites and cost categories, set budgets that need two people, and raise purchase requisitions that reserve budget and go through approval. Suppliers, quotations and purchase orders come next.
+**Status:** all endpoints in the current API contract work. You can create organizations, invite members, assign roles, manage projects, sites and cost categories, set budgets that need two people, raise purchase requisitions that reserve budget and go through approval, compare supplier quotations, and approve and issue purchase orders. Receipts, invoices and payments come next.
 
 ## Start
 You need Docker, Make and OpenSSL. Development also needs the Go version in `go.mod`.

@@ -328,27 +328,6 @@ func (q *Queries) MarkSubmitted(ctx context.Context, arg MarkSubmittedParams) er
 	return err
 }
 
-const nextNumber = `-- name: NextNumber :one
-INSERT INTO document_counters (organization_id, document_type, year, last_value)
-SELECT o.id, 'REQUISITION', extract(year FROM now() AT TIME ZONE o.display_timezone)::smallint, 1
-FROM organizations o WHERE o.id = $1
-ON CONFLICT (organization_id, document_type, year) DO UPDATE SET last_value = document_counters.last_value + 1
-RETURNING year, last_value
-`
-
-type NextNumberRow struct {
-	Year      int16
-	LastValue int64
-}
-
-// The year follows the organization's own time zone.
-func (q *Queries) NextNumber(ctx context.Context, organizationID uuid.UUID) (NextNumberRow, error) {
-	row := q.db.QueryRow(ctx, nextNumber, organizationID)
-	var i NextNumberRow
-	err := row.Scan(&i.Year, &i.LastValue)
-	return i, err
-}
-
 const setState = `-- name: SetState :exec
 UPDATE requisitions SET state = $1, version = version + 1, updated_at = now()
 WHERE organization_id = $2 AND id = $3

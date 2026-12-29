@@ -1,6 +1,6 @@
 # Database Design
 
-Status: slices 1 to 3b are built. Section 6 was approved on 2026-12-29. The files in [`migrations`](../../migrations) are the truth for slices 1 to 3b. The migration of each later slice follows section 6.
+Status: slices 1 to 4 are built, and the files in [`migrations`](../../migrations) are the truth for them. The later migrations in section 6 were approved on 2026-12-29 and are not built yet.
 
 ## 1. Conventions
 
@@ -42,19 +42,21 @@ If the tenant is not set, reads return nothing and writes fail. After a pooled c
 | Line and header arithmetic is correct | Checks repeat the rounding rule |
 | One active approval step; one decision per task | Unique indexes |
 | Submitted lines and published policies are fixed | Triggers |
-| Valid requisition transitions | Trigger |
+| Recorded quotations, order lines and issued orders are fixed | Triggers, and no update privilege on the terms of order lines |
+| One selected quotation and one live order per requisition | Unique indexes |
+| Valid requisition, quotation and order transitions | Triggers |
 
 Go still validates first, to give useful error messages. The database is the backstop.
 
 ## 5. What was checked
 
-The tests run against the pinned PostgreSQL version and connect with the same roles as the services. They cover sections 3 and 4, simultaneous submissions and decisions (FR05–FR07), and upgrading a database that already holds organizations.
+The tests run against the pinned PostgreSQL version and connect with the same roles as the services. They cover sections 3 and 4, simultaneous submissions, decisions, orders and issues (FR05–FR09), and upgrading a database that already holds organizations.
 
-## 6. Later tables
+## 6. Tables by slice
 
 Every table also has `id`, `organization_id`, `created_at`, tenant foreign keys, forced RLS and explicit grants, as today. Documents that can be edited have `version`.
 
-### Migration 5 (slice 4)
+### Migration 5 (slice 4, built)
 
 | Table | Main columns and rules |
 |---|---|

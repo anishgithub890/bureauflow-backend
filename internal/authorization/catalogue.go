@@ -26,6 +26,13 @@ const (
 	RequisitionCancel Permission = "requisition.cancel"
 	RequisitionRead   Permission = "requisition.read"
 	ApprovalDecide    Permission = "approval.decide"
+	SupplierManage    Permission = "supplier.manage"
+	SupplierRead      Permission = "supplier.read"
+	QuotationManage   Permission = "quotation.manage"
+	QuotationRead     Permission = "quotation.read"
+	POManage          Permission = "po.manage"
+	POIssue           Permission = "po.issue"
+	PORead            Permission = "po.read"
 )
 
 // Reach is how far a permission extends.
@@ -68,23 +75,23 @@ func Catalogue() map[Role]map[Permission]Reach {
 		ProjectManager: {
 			ProjectRead: Project, BudgetRead: Project, BudgetAdjust: Project,
 			RequisitionCreate: Own, RequisitionSubmit: Own, RequisitionCancel: Own,
-			RequisitionRead: Project, ApprovalDecide: Project, "po.read": Project,
+			RequisitionRead: Project, ApprovalDecide: Project, PORead: Project, QuotationRead: Project,
 		},
 		ProcurementOfficer: {
-			ProjectRead: Org, RequisitionRead: Org, "supplier.manage": Org, "quotation.manage": Org,
-			"po.manage": Org, "po.issue": Org, "po.read": Org, "invoice.read": Org,
+			ProjectRead: Org, RequisitionRead: Org, SupplierManage: Org, SupplierRead: Org,
+			QuotationManage: Org, QuotationRead: Org, POManage: Org, POIssue: Org, PORead: Org, "invoice.read": Org,
 		},
-		Receiver: {ProjectRead: Project, "po.read": Project, "receipt.post": Project},
+		Receiver: {ProjectRead: Project, PORead: Project, "receipt.post": Project},
 		FinanceApprover: {
 			ProjectRead: Org, BudgetRead: Org, BudgetAdjust: Org, BudgetCreate: Org, BudgetApprove: Org,
-			RequisitionRead: Org, ApprovalDecide: Org, "po.read": Org,
+			RequisitionRead: Org, ApprovalDecide: Org, SupplierRead: Org, QuotationRead: Org, PORead: Org,
 			"invoice.enter": Org, "invoice.read": Org, "invoice.authorize": Org,
 		},
 		PaymentRecorder: {
-			ProjectRead: Org, "po.read": Org, "invoice.enter": Org, "invoice.read": Org, "payment.record": Org,
+			ProjectRead: Org, SupplierRead: Org, PORead: Org, "invoice.enter": Org, "invoice.read": Org, "payment.record": Org,
 		},
 		Auditor: {
-			ProjectRead: Org, BudgetRead: Org, RequisitionRead: Org, "po.read": Org,
+			ProjectRead: Org, BudgetRead: Org, RequisitionRead: Org, SupplierRead: Org, QuotationRead: Org, PORead: Org,
 			"invoice.read": Org, AuditRead: Org,
 		},
 	}

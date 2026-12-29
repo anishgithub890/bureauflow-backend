@@ -13,6 +13,7 @@ import (
 	"bureauflow/internal/platform/apperr"
 	"bureauflow/internal/platform/database"
 	"bureauflow/internal/platform/idempotency"
+	"bureauflow/internal/platform/numbering"
 	"bureauflow/internal/platform/outbox"
 	"bureauflow/internal/requisition/store"
 	"bureauflow/internal/workflow"
@@ -60,13 +61,11 @@ func (s *Service) submit(ctx context.Context, tx pgx.Tx, scope database.Scope, a
 	if err := s.ledger.RequireAvailable(ctx, tx, scope.OrganizationID, budgetID, row.GrossMinor, mayRead); err != nil {
 		return err
 	}
-	queries := store.New(tx)
-	next, err := queries.NextNumber(ctx, scope.OrganizationID)
+	number, err := numbering.Next(ctx, tx, scope.OrganizationID, numbering.Requisition)
 	if err != nil {
-		return fmt.Errorf("take next number: %w", err)
+		return err
 	}
-	number := fmt.Sprintf("PR-%d-%06d", next.Year, next.LastValue)
-	err = queries.MarkSubmitted(ctx, store.MarkSubmittedParams{
+	err = store.New(tx).MarkSubmitted(ctx, store.MarkSubmittedParams{
 		Number: number, BudgetID: budgetID, OrganizationID: scope.OrganizationID, ID: id,
 	})
 	if err != nil {
@@ -116,7 +115,10 @@ func (s *Service) Cancel(ctx context.Context, scope database.Scope, key string, 
 			default:
 				return openapi.Requisition{}, apperr.Conflict("invalid_state", "This requisition can no longer be cancelled.")
 			}
-			if err := s.approvals.Cancel(ctx, tx, scope.OrganizationID, id); err != nil {
+			if err := s.requireNoOrder(ctx, tx, scope.OrganizationID, id); err != nil {
+				return openapi.Requisition{}, err
+			}
+			if err := s.approvals.Cancel(ctx, tx, scope.OrganizationID, openapi.SubjectTypeREQUISITION, id); err != nil {
 				return openapi.Requisition{}, err
 			}
 			if err := closeRequisition(ctx, tx, scope, row, stateCancelled); err != nil {
@@ -132,6 +134,17 @@ func (s *Service) Cancel(ctx context.Context, scope database.Scope, key string, 
 		return err
 	})
 	return view, err
+}
+
+func (s *Service) requireNoOrder(ctx context.Context, tx pgx.Tx, organizationID, id uuid.UUID) error {
+	exists, err := s.orders.HasLiveOrder(ctx, tx, organizationID, id)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return apperr.Conflict("invalid_state", "Cancel the purchase order of this requisition first.")
+	}
+	return nil
 }
 
 // Approvals reacts to decisions about requisitions. It implements workflow.SubjectHandler.

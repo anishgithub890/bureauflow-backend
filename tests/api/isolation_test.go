@@ -39,6 +39,18 @@ func validBodies(id string) map[string]object {
 		"PublishWorkflowVersion":  {"steps": []object{{"name": "X", "role": "project_manager"}}},
 		"ApproveTask":             {},
 		"RejectTask":              {"reason": "X"},
+
+		"UpdateOrganization":  {"version": 1, "address": "X"},
+		"CreateSupplier":      {"code": "X", "name": "X"},
+		"UpdateSupplier":      {"version": 1, "name": "X"},
+		"CreateQuotation":     {"supplier_id": id, "lines": []object{}},
+		"UpdateQuotation":     {"version": 1, "terms": "X"},
+		"RecordQuotation":     {"version": 1},
+		"SelectQuotation":     {"reason": "X"},
+		"CreatePurchaseOrder": {"quotation_id": id},
+		"UpdatePurchaseOrder": {"version": 1, "notes": "X"},
+		"SubmitPurchaseOrder": {"version": 1},
+		"CancelPurchaseOrder": {"reason": "X"},
 	}
 }
 
@@ -98,7 +110,7 @@ func TestEveryTenantRouteIsClosedToOutsiders(t *testing.T) {
 			tested++
 		}
 	}
-	assert.GreaterOrEqual(t, tested, 39)
+	assert.GreaterOrEqual(t, tested, 58)
 }
 
 // FR02, N01: inside one's own tenant, another tenant's IDs behave as if they did not exist.
@@ -171,7 +183,7 @@ func tenantTables(t *testing.T, h *harness) []string {
 	require.NoError(t, err)
 	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(tables), 26)
+	require.GreaterOrEqual(t, len(tables), 32)
 	return tables
 }
 
@@ -205,8 +217,50 @@ func TestHistoryCannotBeRewritten(t *testing.T) {
 		"UPDATE budgets SET allocated_minor = 1", "UPDATE requisitions SET reserved_minor = 0",
 		"UPDATE requisition_lines SET unit_price_minor = 1", "DELETE FROM requisitions",
 		"UPDATE workflow_steps SET name = 'x'", "DELETE FROM idempotency_keys", "UPDATE outbox_events SET state = 'DEAD'",
+		"UPDATE purchase_order_lines SET unit_price_minor = 1", "DELETE FROM purchase_order_lines", "DELETE FROM purchase_orders",
+		"UPDATE purchase_orders SET gross_minor = 1", "UPDATE quotation_lines SET unit_price_minor = 1",
+		"UPDATE quotation_selections SET reason = 'x'", "DELETE FROM quotation_selections", "DELETE FROM suppliers",
 	} {
 		_, err := conn.Exec(ctx, sql)
 		assert.ErrorContains(t, err, "permission denied", sql)
 	}
+}
+
+// The database protects purchasing on its own, even if the Go checks were wrong.
+func TestDatabaseGuardsPurchasing(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	s := h.shop(100_000)
+	issued, _ := s.orderAt("ISSUED", 1_000, 900)
+	pending, requisition := s.orderAt("PENDING_APPROVAL", 1_000, 900)
+	recorded := s.quoted(s.approved(1_000), 500)
+	line := s.requisition(requisition)["lines"].([]any)[0].(object)["id"]
+	conn, err := pgx.Connect(ctx, dbtest.Start(t).App)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, conn.Close(ctx)) }()
+	refused := func(message, sql string, args ...any) {
+		t.Helper()
+		tx, err := conn.Begin(ctx)
+		require.NoError(t, err)
+		defer func() { require.NoError(t, tx.Rollback(ctx)) }()
+		_, err = tx.Exec(ctx, "SELECT set_config('app.org_id', $1, true)", s.ID)
+		require.NoError(t, err)
+		_, err = tx.Exec(ctx, sql, args...)
+		assert.ErrorContains(t, err, message, sql)
+	}
+
+	refused("invalid purchase order transition", "UPDATE purchase_orders SET state = 'DRAFT' WHERE id = $1", issued)
+	refused("is fixed", "UPDATE purchase_orders SET issued_details = '{}' WHERE id = $1", issued)
+	refused("editable only in DRAFT", "UPDATE purchase_orders SET notes = 'x' WHERE id = $1", pending)
+	refused("check constraint", "UPDATE purchase_orders SET number = 'PO-1' WHERE id = $1", pending)
+	refused("check constraint", "UPDATE purchase_order_lines SET committed_minor = gross_minor + 1 WHERE purchase_order_id = $1", issued)
+	refused("check constraint", "UPDATE purchase_order_lines SET invoiced_qty = 1 WHERE purchase_order_id = $1", issued)
+	refused("is fixed", "UPDATE quotations SET terms = 'x' WHERE id = $1", recorded)
+	refused("invalid quotation transition", "UPDATE quotations SET state = 'DRAFT' WHERE id = $1", recorded)
+	refused("editable only in DRAFT", "DELETE FROM quotation_lines WHERE quotation_id = $1", recorded)
+	addLine := `INSERT INTO quotation_lines (id, organization_id, quotation_id, position, kind, requisition_line_id, description,
+		unit, quantity, unit_price_minor, tax_rate_bps, net_minor, tax_minor, gross_minor)
+		VALUES (uuidv7(), $1, $2, 1, 'GOODS', $3, 'x', 'm', 7, 1, 0, 7, 0, 7)`
+	draft := h.must(201, s.buy("POST", "/requisitions/"+s.approved(100)+"/quotations", object{"supplier_id": s.Supplier, "lines": []object{}})).id()
+	refused("must copy a line", addLine, s.ID, draft, line)
 }

@@ -28,6 +28,7 @@ const (
 	stateDraft     = "DRAFT"
 	stateInReview  = "IN_REVIEW"
 	stateApproved  = "APPROVED"
+	stateOrdered   = "ORDERED"
 	stateRejected  = "REJECTED"
 	stateCancelled = "CANCELLED"
 )
@@ -38,10 +39,13 @@ type Service struct {
 	projects  project.Directory
 	ledger    budget.Ledger
 	approvals workflow.Engine
+	orders    OrderGuard
 }
 
 // NewService returns a Service.
-func NewService(guard *authorization.Guard) *Service { return &Service{guard: guard} }
+func NewService(guard *authorization.Guard, orders OrderGuard) *Service {
+	return &Service{guard: guard, orders: orders}
+}
 
 // Filter narrows a list. Nil fields match everything.
 type Filter struct {
@@ -299,7 +303,7 @@ func (s *Service) load(ctx context.Context, tx pgx.Tx, actor authorization.Actor
 	if err != nil {
 		return openapi.Requisition{}, fmt.Errorf("load lines: %w", err)
 	}
-	history, err := s.approvals.History(ctx, tx, actor.OrganizationID, id)
+	history, err := s.approvals.History(ctx, tx, actor.OrganizationID, openapi.SubjectTypeREQUISITION, id)
 	if err != nil {
 		return openapi.Requisition{}, err
 	}

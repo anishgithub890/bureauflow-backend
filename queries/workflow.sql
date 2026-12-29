@@ -41,12 +41,13 @@ WHERE m.organization_id = @organization_id AND m.status = 'ACTIVE' AND m.user_id
 ORDER BY m.id;
 
 -- name: InsertInstance :exec
-INSERT INTO workflow_instances (id, organization_id, workflow_version_id, requisition_id)
-VALUES (@id, @organization_id, @workflow_version_id, @requisition_id);
+INSERT INTO workflow_instances (id, organization_id, workflow_version_id, requisition_id, purchase_order_id)
+VALUES (@id, @organization_id, @workflow_version_id, @requisition_id, @purchase_order_id);
 
 -- name: LockActiveInstance :one
 SELECT id, workflow_version_id FROM workflow_instances
-WHERE organization_id = @organization_id AND requisition_id = @requisition_id AND state = 'ACTIVE'
+WHERE organization_id = @organization_id AND state = 'ACTIVE'
+  AND (requisition_id = sqlc.narg(requisition_id) OR purchase_order_id = sqlc.narg(purchase_order_id))
 FOR NO KEY UPDATE;
 
 -- name: FinishInstance :exec
@@ -65,7 +66,7 @@ SELECT @organization_id::uuid, @approval_task_id::uuid, unnest(@membership_ids::
 DELETE FROM approval_task_candidates WHERE organization_id = @organization_id AND approval_task_id = @approval_task_id;
 
 -- name: SubjectOfTask :one
-SELECT i.requisition_id FROM approval_tasks t
+SELECT i.requisition_id, i.purchase_order_id FROM approval_tasks t
 JOIN workflow_instances i ON i.organization_id = t.organization_id AND i.id = t.workflow_instance_id
 WHERE t.organization_id = @organization_id AND t.id = @id;
 
@@ -94,17 +95,20 @@ ORDER BY u.display_name, u.id;
 
 -- name: ListTasks :many
 -- candidate selects one member's inbox; assigned_to hides projects they have since left.
-SELECT t.id, t.state, t.created_at, s.name AS step_name, i.requisition_id, r.number, r.gross_minor,
+SELECT t.id, t.state, t.created_at, s.name AS step_name, i.requisition_id, i.purchase_order_id,
+  r.number AS requisition_number, po.number AS order_number, COALESCE(po.gross_minor, r.gross_minor)::bigint AS gross_minor,
   a.actor_id, u.display_name AS actor_name, a.reason, a.created_at AS decided_at
 FROM approval_tasks t
 JOIN workflow_steps s ON s.organization_id = t.organization_id AND s.id = t.workflow_step_id
 JOIN workflow_instances i ON i.organization_id = t.organization_id AND i.id = t.workflow_instance_id
-JOIN requisitions r ON r.organization_id = i.organization_id AND r.id = i.requisition_id
+LEFT JOIN purchase_orders po ON po.organization_id = i.organization_id AND po.id = i.purchase_order_id
+JOIN requisitions r ON r.organization_id = i.organization_id AND r.id = COALESCE(i.requisition_id, po.requisition_id)
 LEFT JOIN approval_actions a ON a.organization_id = t.organization_id AND a.approval_task_id = t.id
 LEFT JOIN users u ON u.id = a.actor_id
 WHERE t.organization_id = @organization_id
   AND (sqlc.narg(id)::uuid IS NULL OR t.id = sqlc.narg(id))
   AND (sqlc.narg(requisition_id)::uuid IS NULL OR i.requisition_id = sqlc.narg(requisition_id))
+  AND (sqlc.narg(purchase_order_id)::uuid IS NULL OR i.purchase_order_id = sqlc.narg(purchase_order_id))
   AND (sqlc.narg(state)::text IS NULL OR t.state = sqlc.narg(state))
   AND (sqlc.narg(candidate)::uuid IS NULL OR EXISTS (
     SELECT 1 FROM approval_task_candidates c WHERE c.organization_id = t.organization_id

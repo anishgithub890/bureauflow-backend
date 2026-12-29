@@ -12,6 +12,9 @@ linters:
         identity:
           files: ["**/internal/identity/**"]
           deny:
+            - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/quotation, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/purchaseorder, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/budget, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/workflow, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/requisition, desc: see the module table in HLD section 3 }
@@ -23,6 +26,9 @@ linters:
         authorization:
           files: ["**/internal/authorization/**"]
           deny:
+            - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/quotation, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/purchaseorder, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/budget, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/workflow, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/requisition, desc: see the module table in HLD section 3 }
@@ -33,6 +39,9 @@ linters:
         audit:
           files: ["**/internal/audit/**"]
           deny:
+            - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/quotation, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/purchaseorder, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/budget, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/workflow, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/requisition, desc: see the module table in HLD section 3 }
@@ -45,6 +54,9 @@ linters:
         organization:
           files: ["**/internal/organization/**"]
           deny:
+            - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/quotation, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/purchaseorder, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/budget, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/workflow, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/requisition, desc: see the module table in HLD section 3 }
@@ -54,6 +66,9 @@ linters:
         project:
           files: ["**/internal/project/**"]
           deny:
+            - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/quotation, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/purchaseorder, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/budget, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/workflow, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/requisition, desc: see the module table in HLD section 3 }
@@ -83,6 +98,9 @@ linters:
         budget:
           files: ["**/internal/budget/**"]
           deny:
+            - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/quotation, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/purchaseorder, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/organization, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/workflow, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/requisition, desc: see the module table in HLD section 3 }
@@ -95,6 +113,9 @@ linters:
         workflow:
           files: ["**/internal/workflow/**"]
           deny:
+            - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/quotation, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/purchaseorder, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/organization, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/budget, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/requisition, desc: see the module table in HLD section 3 }
@@ -107,6 +128,9 @@ linters:
         requisition:
           files: ["**/internal/requisition/**"]
           deny:
+            - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/quotation, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/purchaseorder, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/organization, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/auditlog, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/app, desc: see the module table in HLD section 3 }
@@ -114,6 +138,46 @@ linters:
           files: ["!**/internal/requisition/**"]
           deny:
             - { pkg: bureauflow/internal/requisition/store, desc: only the owner of a table may write it }
+        supplier:
+          files: ["**/internal/supplier/**"]
+          deny:
+            - { pkg: bureauflow/internal/organization, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/project, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/budget, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/workflow, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/requisition, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/quotation, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/purchaseorder, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/auditlog, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/app, desc: see the module table in HLD section 3 }
+        supplier-tables:
+          files: ["!**/internal/supplier/**"]
+          deny:
+            - { pkg: bureauflow/internal/supplier/store, desc: only the owner of a table may write it }
+        quotation:
+          files: ["**/internal/quotation/**"]
+          deny:
+            - { pkg: bureauflow/internal/organization, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/project, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/workflow, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/purchaseorder, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/auditlog, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/app, desc: see the module table in HLD section 3 }
+        quotation-tables:
+          files: ["!**/internal/quotation/**"]
+          deny:
+            - { pkg: bureauflow/internal/quotation/store, desc: only the owner of a table may write it }
+        purchaseorder:
+          files: ["**/internal/purchaseorder/**"]
+          deny:
+            - { pkg: bureauflow/internal/organization, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/project, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/auditlog, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/app, desc: see the module table in HLD section 3 }
+        purchaseorder-tables:
+          files: ["!**/internal/purchaseorder/**"]
+          deny:
+            - { pkg: bureauflow/internal/purchaseorder/store, desc: only the owner of a table may write it }
   exclusions:
     generated: strict
     rules:

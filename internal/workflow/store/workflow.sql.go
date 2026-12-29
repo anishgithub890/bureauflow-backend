@@ -233,15 +233,16 @@ func (q *Queries) InsertCandidates(ctx context.Context, arg InsertCandidatesPara
 }
 
 const insertInstance = `-- name: InsertInstance :exec
-INSERT INTO workflow_instances (id, organization_id, workflow_version_id, requisition_id)
-VALUES ($1, $2, $3, $4)
+INSERT INTO workflow_instances (id, organization_id, workflow_version_id, requisition_id, purchase_order_id)
+VALUES ($1, $2, $3, $4, $5)
 `
 
 type InsertInstanceParams struct {
 	ID                uuid.UUID
 	OrganizationID    uuid.UUID
 	WorkflowVersionID uuid.UUID
-	RequisitionID     uuid.UUID
+	RequisitionID     *uuid.UUID
+	PurchaseOrderID   *uuid.UUID
 }
 
 func (q *Queries) InsertInstance(ctx context.Context, arg InsertInstanceParams) error {
@@ -250,6 +251,7 @@ func (q *Queries) InsertInstance(ctx context.Context, arg InsertInstanceParams) 
 		arg.OrganizationID,
 		arg.WorkflowVersionID,
 		arg.RequisitionID,
+		arg.PurchaseOrderID,
 	)
 	return err
 }
@@ -343,52 +345,58 @@ func (q *Queries) InsertWorkflow(ctx context.Context, arg InsertWorkflowParams) 
 }
 
 const listTasks = `-- name: ListTasks :many
-SELECT t.id, t.state, t.created_at, s.name AS step_name, i.requisition_id, r.number, r.gross_minor,
+SELECT t.id, t.state, t.created_at, s.name AS step_name, i.requisition_id, i.purchase_order_id,
+  r.number AS requisition_number, po.number AS order_number, COALESCE(po.gross_minor, r.gross_minor)::bigint AS gross_minor,
   a.actor_id, u.display_name AS actor_name, a.reason, a.created_at AS decided_at
 FROM approval_tasks t
 JOIN workflow_steps s ON s.organization_id = t.organization_id AND s.id = t.workflow_step_id
 JOIN workflow_instances i ON i.organization_id = t.organization_id AND i.id = t.workflow_instance_id
-JOIN requisitions r ON r.organization_id = i.organization_id AND r.id = i.requisition_id
+LEFT JOIN purchase_orders po ON po.organization_id = i.organization_id AND po.id = i.purchase_order_id
+JOIN requisitions r ON r.organization_id = i.organization_id AND r.id = COALESCE(i.requisition_id, po.requisition_id)
 LEFT JOIN approval_actions a ON a.organization_id = t.organization_id AND a.approval_task_id = t.id
 LEFT JOIN users u ON u.id = a.actor_id
 WHERE t.organization_id = $1
   AND ($2::uuid IS NULL OR t.id = $2)
   AND ($3::uuid IS NULL OR i.requisition_id = $3)
-  AND ($4::text IS NULL OR t.state = $4)
-  AND ($5::uuid IS NULL OR EXISTS (
-    SELECT 1 FROM approval_task_candidates c WHERE c.organization_id = t.organization_id
-      AND c.approval_task_id = t.id AND c.membership_id = $5))
+  AND ($4::uuid IS NULL OR i.purchase_order_id = $4)
+  AND ($5::text IS NULL OR t.state = $5)
   AND ($6::uuid IS NULL OR EXISTS (
+    SELECT 1 FROM approval_task_candidates c WHERE c.organization_id = t.organization_id
+      AND c.approval_task_id = t.id AND c.membership_id = $6))
+  AND ($7::uuid IS NULL OR EXISTS (
     SELECT 1 FROM project_members pm WHERE pm.organization_id = r.organization_id
-      AND pm.project_id = r.project_id AND pm.membership_id = $6))
-  AND ($7::timestamptz IS NULL OR (t.created_at, t.id) < ($7, $8::uuid))
-ORDER BY t.created_at DESC, t.id DESC LIMIT $9
+      AND pm.project_id = r.project_id AND pm.membership_id = $7))
+  AND ($8::timestamptz IS NULL OR (t.created_at, t.id) < ($8, $9::uuid))
+ORDER BY t.created_at DESC, t.id DESC LIMIT $10
 `
 
 type ListTasksParams struct {
-	OrganizationID uuid.UUID
-	ID             *uuid.UUID
-	RequisitionID  *uuid.UUID
-	State          *string
-	Candidate      *uuid.UUID
-	AssignedTo     *uuid.UUID
-	BeforeTime     *time.Time
-	BeforeID       *uuid.UUID
-	RowLimit       int32
+	OrganizationID  uuid.UUID
+	ID              *uuid.UUID
+	RequisitionID   *uuid.UUID
+	PurchaseOrderID *uuid.UUID
+	State           *string
+	Candidate       *uuid.UUID
+	AssignedTo      *uuid.UUID
+	BeforeTime      *time.Time
+	BeforeID        *uuid.UUID
+	RowLimit        int32
 }
 
 type ListTasksRow struct {
-	ID            uuid.UUID
-	State         string
-	CreatedAt     time.Time
-	StepName      string
-	RequisitionID uuid.UUID
-	Number        *string
-	GrossMinor    int64
-	ActorID       *uuid.UUID
-	ActorName     *string
-	Reason        *string
-	DecidedAt     *time.Time
+	ID                uuid.UUID
+	State             string
+	CreatedAt         time.Time
+	StepName          string
+	RequisitionID     *uuid.UUID
+	PurchaseOrderID   *uuid.UUID
+	RequisitionNumber *string
+	OrderNumber       *string
+	GrossMinor        int64
+	ActorID           *uuid.UUID
+	ActorName         *string
+	Reason            *string
+	DecidedAt         *time.Time
 }
 
 // candidate selects one member's inbox; assigned_to hides projects they have since left.
@@ -397,6 +405,7 @@ func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]ListTas
 		arg.OrganizationID,
 		arg.ID,
 		arg.RequisitionID,
+		arg.PurchaseOrderID,
 		arg.State,
 		arg.Candidate,
 		arg.AssignedTo,
@@ -417,7 +426,9 @@ func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]ListTas
 			&i.CreatedAt,
 			&i.StepName,
 			&i.RequisitionID,
-			&i.Number,
+			&i.PurchaseOrderID,
+			&i.RequisitionNumber,
+			&i.OrderNumber,
 			&i.GrossMinor,
 			&i.ActorID,
 			&i.ActorName,
@@ -436,13 +447,15 @@ func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]ListTas
 
 const lockActiveInstance = `-- name: LockActiveInstance :one
 SELECT id, workflow_version_id FROM workflow_instances
-WHERE organization_id = $1 AND requisition_id = $2 AND state = 'ACTIVE'
+WHERE organization_id = $1 AND state = 'ACTIVE'
+  AND (requisition_id = $2 OR purchase_order_id = $3)
 FOR NO KEY UPDATE
 `
 
 type LockActiveInstanceParams struct {
-	OrganizationID uuid.UUID
-	RequisitionID  uuid.UUID
+	OrganizationID  uuid.UUID
+	RequisitionID   *uuid.UUID
+	PurchaseOrderID *uuid.UUID
 }
 
 type LockActiveInstanceRow struct {
@@ -451,7 +464,7 @@ type LockActiveInstanceRow struct {
 }
 
 func (q *Queries) LockActiveInstance(ctx context.Context, arg LockActiveInstanceParams) (LockActiveInstanceRow, error) {
-	row := q.db.QueryRow(ctx, lockActiveInstance, arg.OrganizationID, arg.RequisitionID)
+	row := q.db.QueryRow(ctx, lockActiveInstance, arg.OrganizationID, arg.RequisitionID, arg.PurchaseOrderID)
 	var i LockActiveInstanceRow
 	err := row.Scan(&i.ID, &i.WorkflowVersionID)
 	return i, err
@@ -557,7 +570,7 @@ func (q *Queries) StepsOf(ctx context.Context, arg StepsOfParams) ([]StepsOfRow,
 }
 
 const subjectOfTask = `-- name: SubjectOfTask :one
-SELECT i.requisition_id FROM approval_tasks t
+SELECT i.requisition_id, i.purchase_order_id FROM approval_tasks t
 JOIN workflow_instances i ON i.organization_id = t.organization_id AND i.id = t.workflow_instance_id
 WHERE t.organization_id = $1 AND t.id = $2
 `
@@ -567,9 +580,14 @@ type SubjectOfTaskParams struct {
 	ID             uuid.UUID
 }
 
-func (q *Queries) SubjectOfTask(ctx context.Context, arg SubjectOfTaskParams) (uuid.UUID, error) {
+type SubjectOfTaskRow struct {
+	RequisitionID   *uuid.UUID
+	PurchaseOrderID *uuid.UUID
+}
+
+func (q *Queries) SubjectOfTask(ctx context.Context, arg SubjectOfTaskParams) (SubjectOfTaskRow, error) {
 	row := q.db.QueryRow(ctx, subjectOfTask, arg.OrganizationID, arg.ID)
-	var requisition_id uuid.UUID
-	err := row.Scan(&requisition_id)
-	return requisition_id, err
+	var i SubjectOfTaskRow
+	err := row.Scan(&i.RequisitionID, &i.PurchaseOrderID)
+	return i, err
 }

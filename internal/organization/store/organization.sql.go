@@ -80,6 +80,35 @@ func (q *Queries) CountActiveMembers(ctx context.Context, arg CountActiveMembers
 	return count, err
 }
 
+const getDetails = `-- name: GetDetails :one
+SELECT id, name, slug, legal_name, address, tax_number, version FROM organizations WHERE id = $1
+`
+
+type GetDetailsRow struct {
+	ID        uuid.UUID
+	Name      string
+	Slug      string
+	LegalName string
+	Address   string
+	TaxNumber string
+	Version   int32
+}
+
+func (q *Queries) GetDetails(ctx context.Context, id uuid.UUID) (GetDetailsRow, error) {
+	row := q.db.QueryRow(ctx, getDetails, id)
+	var i GetDetailsRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Slug,
+		&i.LegalName,
+		&i.Address,
+		&i.TaxNumber,
+		&i.Version,
+	)
+	return i, err
+}
+
 const getOrganization = `-- name: GetOrganization :one
 SELECT id, name, slug FROM organizations WHERE id = $1
 `
@@ -521,5 +550,27 @@ type SetMembershipStatusParams struct {
 
 func (q *Queries) SetMembershipStatus(ctx context.Context, arg SetMembershipStatusParams) error {
 	_, err := q.db.Exec(ctx, setMembershipStatus, arg.Status, arg.OrganizationID, arg.ID)
+	return err
+}
+
+const updateDetails = `-- name: UpdateDetails :exec
+UPDATE organizations SET legal_name = $1, address = $2, tax_number = $3,
+  version = version + 1, updated_at = now() WHERE id = $4
+`
+
+type UpdateDetailsParams struct {
+	LegalName string
+	Address   string
+	TaxNumber string
+	ID        uuid.UUID
+}
+
+func (q *Queries) UpdateDetails(ctx context.Context, arg UpdateDetailsParams) error {
+	_, err := q.db.Exec(ctx, updateDetails,
+		arg.LegalName,
+		arg.Address,
+		arg.TaxNumber,
+		arg.ID,
+	)
 	return err
 }

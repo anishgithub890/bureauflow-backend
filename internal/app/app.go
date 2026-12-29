@@ -20,7 +20,10 @@ import (
 	"bureauflow/internal/platform/httpserver"
 	"bureauflow/internal/platform/ratelimit"
 	"bureauflow/internal/project"
+	"bureauflow/internal/purchaseorder"
+	"bureauflow/internal/quotation"
 	"bureauflow/internal/requisition"
+	"bureauflow/internal/supplier"
 	"bureauflow/internal/workflow"
 )
 
@@ -45,6 +48,9 @@ type (
 	budgetHandler       struct{ *budget.Handler }
 	workflowHandler     struct{ *workflow.Handler }
 	requisitionHandler  struct{ *requisition.Handler }
+	supplierHandler     struct{ *supplier.Handler }
+	quotationHandler    struct{ *quotation.Handler }
+	orderHandler        struct{ *purchaseorder.Handler }
 )
 
 // server implements openapi.StrictServerInterface with the handlers of each module.
@@ -55,6 +61,9 @@ type server struct {
 	budgetHandler
 	workflowHandler
 	requisitionHandler
+	supplierHandler
+	quotationHandler
+	orderHandler
 }
 
 // Mount adds the API routes to router.
@@ -70,14 +79,21 @@ func Mount(router chi.Router, deps Dependencies) error {
 	}
 
 	guard := authorization.NewGuard(deps.DB, organization.Memberships{})
+	subjects := map[openapi.SubjectType]workflow.SubjectHandler{
+		openapi.SubjectTypeREQUISITION:   requisition.Approvals{},
+		openapi.SubjectTypePURCHASEORDER: purchaseorder.Approvals{},
+	}
 	handlers := server{
 		organizationHandler: organization.NewHandler(organization.NewService(
 			deps.DB, guard, deps.Mailer, project.Assignments{}, workflow.Defaults{}, deps.WebBaseURL)),
 		projectHandler:     projectHandler{project.NewHandler(project.NewService(guard, organization.Memberships{}))},
 		auditHandler:       auditHandler{auditlog.NewHandler(guard)},
 		budgetHandler:      budgetHandler{budget.NewHandler(budget.NewService(guard))},
-		workflowHandler:    workflowHandler{workflow.NewHandler(workflow.NewService(guard, requisition.Approvals{}))},
-		requisitionHandler: requisitionHandler{requisition.NewHandler(requisition.NewService(guard))},
+		workflowHandler:    workflowHandler{workflow.NewHandler(workflow.NewService(guard, subjects))},
+		requisitionHandler: requisitionHandler{requisition.NewHandler(requisition.NewService(guard, purchaseorder.LiveOrders{}))},
+		supplierHandler:    supplierHandler{supplier.NewHandler(supplier.NewService(guard))},
+		quotationHandler:   quotationHandler{quotation.NewHandler(quotation.NewService(guard, purchaseorder.LiveOrders{}))},
+		orderHandler:       orderHandler{purchaseorder.NewHandler(purchaseorder.NewService(guard))},
 	}
 	malformed := func(w http.ResponseWriter, r *http.Request, _ error) {
 		writeError(w, r, apperr.Malformed("The request could not be read."))

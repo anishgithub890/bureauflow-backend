@@ -33,14 +33,14 @@ type SubjectHandler interface {
 
 // Service implements the use cases of this module.
 type Service struct {
-	guard        *authorization.Guard
-	projects     project.Directory
-	requisitions SubjectHandler
+	guard    *authorization.Guard
+	projects project.Directory
+	subjects map[openapi.SubjectType]SubjectHandler
 }
 
-// NewService returns a Service.
-func NewService(guard *authorization.Guard, requisitions SubjectHandler) *Service {
-	return &Service{guard: guard, requisitions: requisitions}
+// NewService returns a Service. It needs a handler for every type of subject.
+func NewService(guard *authorization.Guard, subjects map[openapi.SubjectType]SubjectHandler) *Service {
+	return &Service{guard: guard, subjects: subjects}
 }
 
 // Inbox returns one page of the tasks the caller is or was a candidate for.
@@ -117,19 +117,22 @@ func (t lockedTask) step() store.StepsOfRow { return t.steps[t.current] }
 
 func (s *Service) lock(ctx context.Context, tx pgx.Tx, organizationID, taskID uuid.UUID) (lockedTask, error) {
 	queries := store.New(tx)
-	subjectID, err := queries.SubjectOfTask(ctx, store.SubjectOfTaskParams{OrganizationID: organizationID, ID: taskID})
+	parent, err := queries.SubjectOfTask(ctx, store.SubjectOfTaskParams{OrganizationID: organizationID, ID: taskID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return lockedTask{}, apperr.NotFound()
 	}
 	if err != nil {
 		return lockedTask{}, fmt.Errorf("find task: %w", err)
 	}
-	subject, err := s.requisitions.LockSubject(ctx, tx, organizationID, subjectID)
+	subjectType, subjectID := subjectOf(parent.RequisitionID, parent.PurchaseOrderID)
+	subject, err := s.subjects[subjectType].LockSubject(ctx, tx, organizationID, subjectID)
 	if err != nil {
 		return lockedTask{}, err
 	}
 	locked := lockedTask{id: taskID, subject: subject}
-	instance, err := queries.LockActiveInstance(ctx, store.LockActiveInstanceParams{OrganizationID: organizationID, RequisitionID: subjectID})
+	instance, err := queries.LockActiveInstance(ctx, store.LockActiveInstanceParams{
+		OrganizationID: organizationID, RequisitionID: parent.RequisitionID, PurchaseOrderID: parent.PurchaseOrderID,
+	})
 	finished := errors.Is(err, pgx.ErrNoRows)
 	if err != nil && !finished {
 		return lockedTask{}, fmt.Errorf("lock workflow: %w", err)
@@ -159,7 +162,7 @@ func (s *Service) requireMayDecide(ctx context.Context, tx pgx.Tx, actor authori
 	if slices.Contains(task.subject.Excluded, actor.UserID) {
 		return &apperr.Error{
 			Status: http.StatusForbidden, Code: "self_approval_forbidden",
-			Detail: "Someone else must decide on a document you created.",
+			Detail: "Someone else must decide, because you requested or prepared this document.",
 		}
 	}
 	err := s.projects.RequireVisible(ctx, tx, actor.OrganizationID, task.subject.ProjectID, actor.AssignedTo(authorization.ApprovalDecide))
@@ -245,7 +248,7 @@ func (s *Service) advance(ctx context.Context, tx pgx.Tx, scope database.Scope, 
 		if err := finish(ctx, queries, scope.OrganizationID, task.instanceID, stateRejected); err != nil {
 			return err
 		}
-		return s.requisitions.OnRejected(ctx, tx, scope, task.subject.ID, *d.reason)
+		return s.subjects[task.subject.Type].OnRejected(ctx, tx, scope, task.subject.ID, *d.reason)
 	}
 	if next := task.current + 1; next < len(task.steps) {
 		// If staff changes left nobody for the next step, this decision fails with a clear
@@ -259,7 +262,7 @@ func (s *Service) advance(ctx context.Context, tx pgx.Tx, scope database.Scope, 
 	if err := finish(ctx, queries, scope.OrganizationID, task.instanceID, stateApproved); err != nil {
 		return err
 	}
-	return s.requisitions.OnApproved(ctx, tx, scope, task.subject.ID)
+	return s.subjects[task.subject.Type].OnApproved(ctx, tx, scope, task.subject.ID)
 }
 
 // RefreshCandidates rebuilds who may decide a pending task after staff changes. It never

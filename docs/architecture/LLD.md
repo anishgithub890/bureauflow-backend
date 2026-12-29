@@ -1,6 +1,6 @@
 # Low-Level Design: States, Transactions, Rules
 
-Status: slices 1 to 3b are approved and built. The details for slices 4 to 7 were approved on 2026-12-29 and are not built yet. Endpoints are listed in the [API plan](API_PLAN.md), tables in the [database design](DATABASE_DESIGN.md).
+Status: slices 1 to 4 are approved and built. The details for slices 5 to 7 were approved on 2026-12-29 and are not built yet. Endpoints are listed in the [API plan](API_PLAN.md), tables in the [database design](DATABASE_DESIGN.md).
 
 ## 1. Lock order
 
@@ -9,17 +9,20 @@ Every transaction takes the locks it needs in this order, skipping any it does n
 1. idempotency key
 2. organization (membership changes only)
 3. requisition
-4. purchase order, then its lines by ID
-5. goods receipt lines by ID
-6. invoice
-7. approval instance, then task
-8. budget adjustment
-9. **budget**
-10. document counter
+4. quotation
+5. purchase order, then its lines by ID
+6. goods receipt lines by ID
+7. invoice
+8. approval instance, then task
+9. budget adjustment
+10. **budget**
+11. document counter
 
 The budget comes late because it is the most contended row, so it is held for the shortest time. Locks use `FOR NO KEY UPDATE`, which does not block foreign-key checks from other transactions.
 
-If a request names a child (a task or an invoice), read it without a lock to find its parent, lock in order, then read it again. Creating a receipt or an invoice locks its PO first, so it cannot race with closing.
+Every change to a quotation, and creating or issuing a PO, holds the requisition. So a requisition cannot be cancelled, reselected or ordered twice at the same moment.
+
+If a request names a child (a task, a quotation or an invoice), read it without a lock to find its parent, lock in order, then read it again. Creating a receipt or an invoice locks its PO first, so it cannot race with closing.
 
 Isolation is `READ COMMITTED`. Deadlocks and serialization failures retry the whole transaction up to three times. `lock_timeout` is 5 s and returns 503.
 
@@ -157,10 +160,10 @@ If staff changes leave a task without a usable approver, a tenant admin rebuilds
 ### Cancel a requisition
 Lock requisition, instance, task, budget. Refuse if a live PO exists. Cancel the task and instance, release the remaining reservation, set `CANCELLED`, record.
 
-### Record a quotation (slice 4)
-The requisition must be `APPROVED` and the supplier active. A recorded quote has a price for every requisition line, with the same quantity and unit, plus up to five charges ([ADR 0016](../adr/0016-delivery-charges.md)). Recording fixes it; a correction is a new quote.
+### Record a quotation
+The requisition must be `APPROVED` and the supplier active. A recorded quote has a price for every requisition line, with the same quantity and unit, plus up to five charges ([ADR 0016](../adr/0016-delivery-charges.md)). Recording fixes it; a correction is a new quote. The supplier must also be active when a quote is selected and when its PO is created, submitted and issued.
 
-### Select a quotation (slice 4)
+### Select a quotation
 1. Lock requisition, quotation, budget. The requisition must be `APPROVED` with no live PO.
 2. The quote must be `RECORDED` or `NOT_SELECTED` and not past its validity date. A reason is always required, whether or not it is the cheapest.
 3. Insert the selection and swap the states of the old and new quote.
@@ -169,14 +172,14 @@ The requisition must be `APPROVED` and the supplier active. A recorded quote has
 
 The PO's final approval is the finance review of a higher price.
 
-### Create and submit a PO (slice 4)
-Creating locks the requisition, requires a selected quote and no live PO, and copies the quote's lines. Lines can never be edited; to change them, cancel the draft and select another quote. Submitting starts the `PURCHASE_ORDER` policy. The requester, the person who selected the quote and the PO's creator are all excluded as approvers. A rejection returns the PO to `DRAFT`, and submitting again starts a new approval.
+### Create and submit a PO
+Creating locks the requisition, requires a selected quote and no live PO, and copies the quote's lines. Lines can never be edited; to change them, cancel the draft and select another quote. The delivery date comes from the quote and the address from the site; both can be edited in the draft. Submitting needs a delivery date and starts the `PURCHASE_ORDER` policy. The requester, the person who selected the quote and the PO's creator are all excluded as approvers. A rejection returns the PO to `DRAFT`, and submitting again starts a new approval.
 
-### Issue a PO (slice 4)
-Requires `APPROVED`. Lock requisition, PO, budget. Assign the number (`PO-2027-000042`), copy the supplier's and the organization's printed details onto the PO, insert `COMMIT`, set the PO to `ISSUED` and the requisition to `ORDERED`, record `po.issued`. The web app prints the PO from this fixed copy, so later changes to the supplier never alter an issued order.
+### Issue a PO
+Requires `APPROVED`. Lock requisition, PO, budget. Assign the number (`PO-2027-000042`), copy the supplier's and the organization's printed details onto the PO, insert `COMMIT` (which releases the whole reservation and commits the PO's gross), set the PO to `ISSUED` and the requisition to `ORDERED`, record `po.issued`. The web app prints the PO from this fixed copy, so later changes to the supplier never alter an issued order.
 
-### Cancel a PO (slice 4)
-Before issue: cancel any running approval; the requisition keeps its reservation. After issue: only while no receipt is posted and no invoice is open (void it first); release the whole commitment. A requisition cannot be cancelled while it has a live PO.
+### Cancel a PO
+Before issue: cancel any running approval; the requisition keeps its reservation. After issue: only while no receipt is posted and no invoice is open (void it first); release the whole commitment. This also needs `po.issue`. The requisition stays `ORDERED`; to buy again, raise a new one. A requisition cannot be cancelled while it has a live PO.
 
 ### Post or reverse a receipt (slice 5)
 Lock the PO and its lines by ID. Accepted plus short-closed quantity cannot exceed the order; rejected quantity needs a reason and does not count. Update counters and PO state, and mark finished matches of this order as out of date. A reversal is refused if any of the receipt's quantity is allocated to an invoice.
@@ -233,8 +236,8 @@ A permission is granted with a scope: `ORG`, `PROJECT` (assigned projects) or `O
 | requisition.read | OWN | PROJECT | ORG | | ORG | | ORG | |
 | approval.decide | | PROJECT | | | ORG | | | |
 | supplier.manage, quotation.manage, po.manage, po.issue | | | ORG | | | | | |
-| supplier.read (slice 4) | | | ORG | | ORG | ORG | ORG | |
-| quotation.read (slice 4) | | PROJECT | ORG | | ORG | | ORG | |
+| supplier.read | | | ORG | | ORG | ORG | ORG | |
+| quotation.read | | PROJECT | ORG | | ORG | | ORG | |
 | po.read | | PROJECT | ORG | PROJECT | ORG | ORG | ORG | |
 | receipt.post | | | | PROJECT | | | | |
 | invoice.enter | | | | | ORG | ORG | | |

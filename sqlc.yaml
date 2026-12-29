@@ -15,6 +15,7 @@ sql:
             - { db_type: timestamptz, go_type: time.Time }
             - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
             - { db_type: date, go_type: time.Time }
+            - { db_type: date, nullable: true, go_type: { import: time, type: Time, pointer: true } }
         out: internal/identity/store
   - engine: postgresql
     schema: [queries/bootstrap, migrations]
@@ -79,3 +80,31 @@ sql:
       go:
         <<: *shared
         out: internal/platform/outbox/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/supplier.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/supplier/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/quotation.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/quotation/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/purchaseorder.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/purchaseorder/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/numbering.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/platform/numbering/store

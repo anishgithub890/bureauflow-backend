@@ -34,7 +34,7 @@ Authorization runs inside the transaction, so a membership revoked a moment earl
 
 ## 3. Modules
 
-Code lives in `internal/<module>`. A module may use only the public interface of the modules listed for it. Only the owner of a table writes it. Reads may join a few tables of other modules where a separate call would be slower or could race: `users`, `roles`, `memberships` and project assignments anywhere, and the requisition header in the approval inbox.
+Code lives in `internal/<module>`. A module may use only the public interface of the modules listed for it. Only the owner of a table writes it. Reads may join a few tables of other modules where a separate call would be slower or could race: `users`, `roles`, `memberships` and project assignments anywhere, the requisition and order header in the approval inbox, and, for quotations and orders, the requisition, quotation, supplier and organization rows they are built from.
 
 | Module | Owns | May call |
 |---|---|---|

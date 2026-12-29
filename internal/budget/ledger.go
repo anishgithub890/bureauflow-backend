@@ -18,10 +18,14 @@ import (
 const (
 	sourceAdjustment  = "ADJUSTMENT"
 	sourceRequisition = "REQUISITION"
+	sourceSelection   = "QUOTE_SELECTION"
+	sourceOrder       = "PURCHASE_ORDER"
 
 	movementAllocate = "ALLOCATE"
 	movementReserve  = "RESERVE"
 	movementRelease  = "RELEASE_RESERVATION"
+	movementCommit   = "COMMIT"
+	movementUncommit = "RELEASE_COMMITMENT"
 )
 
 // Ledger moves budget for other modules, inside their transactions. A database trigger
@@ -72,6 +76,31 @@ func (Ledger) Reserve(ctx context.Context, tx pgx.Tx, scope database.Scope, budg
 	return insert(ctx, tx, scope, store.InsertMovementParams{
 		BudgetID: budgetID, MovementType: movementReserve, SourceType: sourceRequisition,
 		SourceID: requisitionID, RequisitionID: &requisitionID, ReservedDelta: amount,
+	})
+}
+
+// ReserveMore sets the difference aside when the selected quote costs more than reserved.
+func (Ledger) ReserveMore(ctx context.Context, tx pgx.Tx, scope database.Scope, budgetID, requisitionID, selectionID uuid.UUID, amount int64) error {
+	return insert(ctx, tx, scope, store.InsertMovementParams{
+		BudgetID: budgetID, MovementType: movementReserve, SourceType: sourceSelection,
+		SourceID: selectionID, RequisitionID: &requisitionID, ReservedDelta: amount,
+	})
+}
+
+// Commit replaces a requisition's whole reservation with the value of its issued order. If
+// the order is cheaper, the rest becomes available again.
+func (Ledger) Commit(ctx context.Context, tx pgx.Tx, scope database.Scope, budgetID, requisitionID, orderID uuid.UUID, reserved, amount int64) error {
+	return insert(ctx, tx, scope, store.InsertMovementParams{
+		BudgetID: budgetID, MovementType: movementCommit, SourceType: sourceOrder,
+		SourceID: orderID, RequisitionID: &requisitionID, ReservedDelta: -reserved, CommittedDelta: amount,
+	})
+}
+
+// ReleaseCommitment returns the commitment of a cancelled order.
+func (Ledger) ReleaseCommitment(ctx context.Context, tx pgx.Tx, scope database.Scope, budgetID, orderID uuid.UUID, amount int64) error {
+	return insert(ctx, tx, scope, store.InsertMovementParams{
+		BudgetID: budgetID, MovementType: movementUncommit, SourceType: sourceOrder,
+		SourceID: orderID, CommittedDelta: -amount,
 	})
 }
 

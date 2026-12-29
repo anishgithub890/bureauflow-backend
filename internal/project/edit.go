@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -13,6 +12,7 @@ import (
 	"bureauflow/internal/authorization"
 	"bureauflow/internal/platform/apperr"
 	"bureauflow/internal/platform/database"
+	"bureauflow/internal/platform/patch"
 	"bureauflow/internal/project/store"
 )
 
@@ -59,11 +59,11 @@ func (s *Service) Update(ctx context.Context, scope database.Scope, id uuid.UUID
 		if err != nil {
 			return err
 		}
-		name, err := newName(changes.Name, before.Name)
+		name, err := patch.Required("name", changes.Name, before.Name)
 		if err != nil {
 			return err
 		}
-		detail, err = save(ctx, tx, scope.OrganizationID, before, name, valueOr(changes.Status, before.Status))
+		detail, err = save(ctx, tx, scope.OrganizationID, before, name, patch.Or(changes.Status, before.Status))
 		if err != nil {
 			return err
 		}
@@ -115,13 +115,13 @@ func (s *Service) UpdateSite(ctx context.Context, scope database.Scope, id uuid.
 		if err != nil {
 			return fmt.Errorf("lock site: %w", err)
 		}
-		name, err := newName(changes.Name, row.Name)
+		name, err := patch.Required("name", changes.Name, row.Name)
 		if err != nil {
 			return err
 		}
 		site = store.ListSitesRow{
-			ID: id, ProjectID: row.ProjectID, Name: name, IsActive: valueOr(changes.IsActive, row.IsActive),
-			Address: strings.TrimSpace(valueOr(changes.Address, row.Address)),
+			ID: id, ProjectID: row.ProjectID, Name: name, IsActive: patch.Or(changes.IsActive, row.IsActive),
+			Address: patch.Text(changes.Address, row.Address),
 		}
 		err = queries.UpdateSite(ctx, store.UpdateSiteParams{
 			Name: site.Name, Address: site.Address, IsActive: site.IsActive, OrganizationID: scope.OrganizationID, ID: id,
@@ -150,11 +150,11 @@ func (s *Service) UpdateCategory(ctx context.Context, scope database.Scope, id u
 		if err != nil {
 			return fmt.Errorf("lock cost category: %w", err)
 		}
-		name, err := newName(changes.Name, row.Name)
+		name, err := patch.Required("name", changes.Name, row.Name)
 		if err != nil {
 			return err
 		}
-		category = store.ListCostCategoriesRow{ID: id, Name: name, IsActive: valueOr(changes.IsActive, row.IsActive)}
+		category = store.ListCostCategoriesRow{ID: id, Name: name, IsActive: patch.Or(changes.IsActive, row.IsActive)}
 		err = queries.UpdateCostCategory(ctx, store.UpdateCostCategoryParams{
 			Name: category.Name, IsActive: category.IsActive, OrganizationID: scope.OrganizationID, ID: id,
 		})
@@ -226,20 +226,6 @@ func (d Detail) memberIDs() []uuid.UUID {
 		ids[i] = member.ID
 	}
 	return ids
-}
-
-func newName(change *string, current string) (string, error) {
-	if change == nil {
-		return current, nil
-	}
-	return apperr.RequiredText("name", *change)
-}
-
-func valueOr[T any](change *T, current T) T {
-	if change == nil {
-		return current
-	}
-	return *change
 }
 
 func recordChange(ctx context.Context, tx pgx.Tx, scope database.Scope, action, entityType string, id uuid.UUID, before, after map[string]any) error {

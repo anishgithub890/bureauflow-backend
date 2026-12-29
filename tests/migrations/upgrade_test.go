@@ -57,6 +57,14 @@ func TestExistingOrganizationsGetDefaultPolicies(t *testing.T) {
 		"first PURCHASE_ORDER finance_approver", "first REQUISITION project_manager",
 		"second PURCHASE_ORDER finance_approver", "second REQUISITION project_manager",
 	}, policies)
+	rows, err = admin.Query(ctx, `SELECT r.key || ' ' || p.permission_key || ' ' || p.scope FROM role_permissions p
+		JOIN roles r ON r.id = p.role_id JOIN organizations o ON o.id = r.organization_id WHERE o.slug = 'first' ORDER BY 1`)
+	require.NoError(t, err)
+	granted, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"finance_approver quotation.read ORG", "finance_approver supplier.read ORG", "project_manager quotation.read PROJECT",
+	}, granted, "existing organizations get the new read permissions")
 	var unforced int
 	require.NoError(t, admin.QueryRow(ctx, `SELECT count(*) FROM pg_class
 		WHERE relname IN ('organizations', 'roles') AND relkind = 'r' AND NOT relforcerowsecurity`).Scan(&unforced))

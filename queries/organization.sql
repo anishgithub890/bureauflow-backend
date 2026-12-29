@@ -7,6 +7,13 @@ SELECT id, name, slug FROM organizations WHERE id = @id;
 -- name: LockOrganization :one
 SELECT id FROM organizations WHERE id = @id FOR NO KEY UPDATE;
 
+-- name: GetDetails :one
+SELECT id, name, slug, legal_name, address, tax_number, version FROM organizations WHERE id = @id;
+
+-- name: UpdateDetails :exec
+UPDATE organizations SET legal_name = @legal_name, address = @address, tax_number = @tax_number,
+  version = version + 1, updated_at = now() WHERE id = @id;
+
 -- name: MyOrganizations :many
 -- Runs without a tenant; the own_* policies limit it to the current user.
 SELECT o.id, o.name, o.slug

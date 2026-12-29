@@ -95,14 +95,14 @@ func (o office) decide(p person, task, verb string) response {
 	return o.call(p, "POST", "/approval-tasks/"+task+"/"+verb, object{"reason": "because"})
 }
 
-type balance struct{ Allocated, Reserved, Available int64 }
+type balance struct{ Allocated, Reserved, Committed, Available int64 }
 
 func (o office) balance() balance {
 	o.h.t.Helper()
 	budgets := o.h.must(200, o.call(o.Finance.person, "GET", "/budgets?project_id="+o.Project, nil)).list()
 	require.Len(o.h.t, budgets, 1)
 	amount := func(key string) int64 { return int64(budgets[0][key].(float64)) }
-	return balance{amount("allocated_minor"), amount("reserved_minor"), amount("available_minor")}
+	return balance{amount("allocated_minor"), amount("reserved_minor"), amount("committed_minor"), amount("available_minor")}
 }
 
 // requireLedgerMatches compares every cached total with the ledger. The database keeps
@@ -118,7 +118,15 @@ func (h *harness) requireLedgerMatches(t *testing.T) {
 		"requisitions": `SELECT count(*) FROM requisitions r LEFT JOIN (
 			SELECT requisition_id, sum(reserved_delta) d FROM budget_movements GROUP BY requisition_id) m ON m.requisition_id = r.id
 			WHERE r.reserved_minor <> coalesce(d, 0)
-			   OR r.reserved_minor <> CASE WHEN r.state IN ('IN_REVIEW', 'APPROVED') THEN r.gross_minor ELSE 0 END`,
+			   OR CASE WHEN r.state = 'IN_REVIEW' THEN r.reserved_minor <> r.gross_minor
+			           WHEN r.state = 'APPROVED' THEN r.reserved_minor < r.gross_minor -- a dearer quote reserves more
+			           ELSE r.reserved_minor <> 0 END`,
+		"commitments": `SELECT count(*) FROM budgets b LEFT JOIN (
+			SELECT po.budget_id, sum(l.committed_minor) c FROM purchase_orders po
+			JOIN purchase_order_lines l ON l.purchase_order_id = po.id GROUP BY po.budget_id) o ON o.budget_id = b.id
+			WHERE b.committed_minor <> coalesce(c, 0)`,
+		"order totals": `SELECT count(*) FROM purchase_orders po WHERE po.gross_minor <>
+			(SELECT sum(gross_minor) FROM purchase_order_lines l WHERE l.purchase_order_id = po.id)`,
 	} {
 		var wrong int
 		require.NoError(t, h.admin.QueryRow(context.Background(), sql).Scan(&wrong))

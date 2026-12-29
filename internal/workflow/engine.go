@@ -21,6 +21,8 @@ const (
 	stateApproved  = "APPROVED"
 	stateRejected  = "REJECTED"
 	stateCancelled = "CANCELLED"
+
+	maxHistory = 100 // an order can be rejected and submitted again
 )
 
 // Subject is a document that needs approval.
@@ -58,8 +60,10 @@ func (Engine) Start(ctx context.Context, tx pgx.Tx, organizationID uuid.UUID, su
 	if err != nil {
 		return fmt.Errorf("create workflow ID: %w", err)
 	}
+	requisitionID, orderID := columns(subject.Type, subject.ID)
 	err = queries.InsertInstance(ctx, store.InsertInstanceParams{
-		ID: instanceID, OrganizationID: organizationID, WorkflowVersionID: versionID, RequisitionID: subject.ID,
+		ID: instanceID, OrganizationID: organizationID, WorkflowVersionID: versionID,
+		RequisitionID: requisitionID, PurchaseOrderID: orderID,
 	})
 	if err != nil {
 		return fmt.Errorf("start workflow: %w", err)
@@ -68,10 +72,11 @@ func (Engine) Start(ctx context.Context, tx pgx.Tx, organizationID uuid.UUID, su
 }
 
 // Cancel stops an approval that is still running. It does nothing if none is.
-func (Engine) Cancel(ctx context.Context, tx pgx.Tx, organizationID, subjectID uuid.UUID) error {
+func (Engine) Cancel(ctx context.Context, tx pgx.Tx, organizationID uuid.UUID, subject openapi.SubjectType, id uuid.UUID) error {
 	queries := store.New(tx)
+	requisitionID, orderID := columns(subject, id)
 	instance, err := queries.LockActiveInstance(ctx, store.LockActiveInstanceParams{
-		OrganizationID: organizationID, RequisitionID: subjectID,
+		OrganizationID: organizationID, RequisitionID: requisitionID, PurchaseOrderID: orderID,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
@@ -88,16 +93,25 @@ func (Engine) Cancel(ctx context.Context, tx pgx.Tx, organizationID, subjectID u
 	return finish(ctx, queries, organizationID, instance.ID, stateCancelled)
 }
 
-// History returns every task of a document, oldest first.
-func (Engine) History(ctx context.Context, tx pgx.Tx, organizationID, subjectID uuid.UUID) ([]openapi.ApprovalTask, error) {
+// History returns the tasks of a document, oldest first.
+func (Engine) History(ctx context.Context, tx pgx.Tx, organizationID uuid.UUID, subject openapi.SubjectType, id uuid.UUID) ([]openapi.ApprovalTask, error) {
+	requisitionID, orderID := columns(subject, id)
 	tasks, err := loadTasks(ctx, store.New(tx), store.ListTasksParams{
-		OrganizationID: organizationID, RequisitionID: &subjectID, RowLimit: maxSteps,
+		OrganizationID: organizationID, RequisitionID: requisitionID, PurchaseOrderID: orderID, RowLimit: maxHistory,
 	})
 	if err != nil {
 		return nil, err
 	}
 	slices.Reverse(tasks)
 	return tasks, nil
+}
+
+// columns names a document the way the tables do: one column per type, the other empty.
+func columns(subject openapi.SubjectType, id uuid.UUID) (requisitionID, orderID *uuid.UUID) {
+	if subject == openapi.SubjectTypePURCHASEORDER {
+		return nil, &id
+	}
+	return &id, nil
 }
 
 func currentPolicy(ctx context.Context, queries *store.Queries, organizationID uuid.UUID, subject openapi.SubjectType) (uuid.UUID, []store.StepsOfRow, error) {
@@ -196,9 +210,22 @@ func loadTasks(ctx context.Context, queries *store.Queries, filter store.ListTas
 	return tasks, nil
 }
 
+// subjectOf reads what columns wrote. The database guarantees that exactly one is set.
+func subjectOf(requisitionID, orderID *uuid.UUID) (openapi.SubjectType, uuid.UUID) {
+	if orderID != nil {
+		return openapi.SubjectTypePURCHASEORDER, *orderID
+	}
+	return openapi.SubjectTypeREQUISITION, *requisitionID
+}
+
 func toTask(row store.ListTasksRow, candidates []openapi.UserRef) openapi.ApprovalTask {
+	subject, id := subjectOf(row.RequisitionID, row.PurchaseOrderID)
+	number := row.RequisitionNumber
+	if subject == openapi.SubjectTypePURCHASEORDER {
+		number = row.OrderNumber
+	}
 	task := openapi.ApprovalTask{
-		Id: row.ID, SubjectType: openapi.SubjectTypeREQUISITION, SubjectId: row.RequisitionID, SubjectNumber: row.Number,
+		Id: row.ID, SubjectType: subject, SubjectId: id, SubjectNumber: number, RequisitionNumber: row.RequisitionNumber,
 		GrossMinor: &row.GrossMinor, StepName: row.StepName, State: openapi.ApprovalTaskState(row.State),
 		Candidates: &candidates, Reason: row.Reason, CreatedAt: row.CreatedAt, DecidedAt: row.DecidedAt,
 	}

@@ -18,8 +18,6 @@ import (
 )
 
 const (
-	maxSteps = 10 // also the limit in the API contract
-
 	versionConstraint = "workflow_versions_organization_id_workflow_id_version_key"
 )
 
@@ -127,7 +125,7 @@ func publish(ctx context.Context, queries *store.Queries, scope database.Scope, 
 			return fmt.Errorf("create step ID: %w", err)
 		}
 		err = queries.InsertStep(ctx, store.InsertStepParams{
-			ID: stepID, WorkflowVersionID: versionID, Position: int16(i + 1), //nolint:gosec // at most maxSteps
+			ID: stepID, WorkflowVersionID: versionID, Position: int16(i + 1), //nolint:gosec // the API contract allows 10 steps
 			Name: step.Name, OrganizationID: scope.OrganizationID, RoleKey: string(step.Role),
 		})
 		if err != nil {

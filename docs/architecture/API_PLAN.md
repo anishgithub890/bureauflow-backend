@@ -1,30 +1,8 @@
-# API Plan for Slices 4 to 7
+# API Plan for Slices 5 to 7
 
 Status: approved 2026-12-29. This lists every endpoint still to come. Exact schemas are added to [`openapi.yaml`](../../api/openapi.yaml) as the first step of each slice, so the frontend can start on them while the backend is built.
 
 All conventions of the current contract apply. **K** means the call needs an `Idempotency-Key`. **V** means the body carries the `version` it is based on.
-
-## Slice 4: supplier, quotation, purchase order
-
-| Method and path | Permission | Notes |
-|---|---|---|
-| GET, PATCH /organization | any member; member.manage | V. Legal name, address and tax number for printed orders |
-| GET /suppliers, /suppliers/{id} | supplier.read | Filter by status and text |
-| POST /suppliers, PATCH /suppliers/{id} | supplier.manage | V on PATCH. Deactivate instead of delete |
-| GET /requisitions/{id}/quotations | quotation.read | With lines, for side-by-side comparison |
-| POST /requisitions/{id}/quotations | quotation.manage | Creates a draft |
-| GET /quotations/{id} | quotation.read | |
-| PATCH /quotations/{id} | quotation.manage | V. Drafts only |
-| POST /quotations/{id}/record | quotation.manage | V. Checks that it is complete, then fixes it |
-| POST /quotations/{id}/select | quotation.manage | K. Reason required |
-| GET /purchase-orders, /purchase-orders/{id} | po.read | Filter by state, project, supplier, requisition |
-| POST /purchase-orders | po.manage | K. From a selected quotation |
-| PATCH /purchase-orders/{id} | po.manage | V. Delivery date, address and notes; drafts only |
-| POST /purchase-orders/{id}/submit-for-approval | po.manage | K, V |
-| POST /purchase-orders/{id}/issue | po.issue | K |
-| POST /purchase-orders/{id}/cancel | po.manage; po.issue once issued | K. Reason required |
-
-Approval uses the existing `/approval-tasks` endpoints; `subject_type` becomes `PURCHASE_ORDER`.
 
 ## Slice 5: receipt, invoice, payment
 
@@ -66,12 +44,3 @@ Approval uses the existing `/approval-tasks` endpoints; `subject_type` becomes `
 
 ## Slice 7
 No tenant endpoints. Metrics are served on a separate internal port.
-
-## New permissions
-
-Two reads are missing from today's catalogue. Slice 4's migration adds them to the fixed roles of every organization.
-
-| Permission | Roles |
-|---|---|
-| supplier.read | procurement, finance approver, payment recorder, auditor (ORG) |
-| quotation.read | procurement, finance approver, auditor (ORG); project manager (PROJECT) |

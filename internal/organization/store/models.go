@@ -162,6 +162,10 @@ type Organization struct {
 	DisplayTimezone string
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	LegalName       string
+	Address         string
+	TaxNumber       string
+	Version         int32
 }
 
 type OutboxEvent struct {
@@ -199,6 +203,100 @@ type ProjectMember struct {
 	OrganizationID uuid.UUID
 	ProjectID      uuid.UUID
 	MembershipID   uuid.UUID
+	CreatedAt      time.Time
+}
+
+type PurchaseOrder struct {
+	ID              uuid.UUID
+	OrganizationID  uuid.UUID
+	RequisitionID   uuid.UUID
+	SelectionID     uuid.UUID
+	SupplierID      uuid.UUID
+	BudgetID        uuid.UUID
+	Number          *string
+	State           string
+	DeliveryDate    *time.Time
+	DeliveryAddress string
+	Notes           string
+	Currency        string
+	NetMinor        int64
+	TaxMinor        int64
+	GrossMinor      int64
+	CreatedBy       uuid.UUID
+	IssuedBy        *uuid.UUID
+	IssuedAt        *time.Time
+	IssuedDetails   []byte
+	Version         int32
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type PurchaseOrderLine struct {
+	ID                uuid.UUID
+	OrganizationID    uuid.UUID
+	PurchaseOrderID   uuid.UUID
+	Position          int16
+	Kind              string
+	RequisitionLineID *uuid.UUID
+	Description       string
+	Unit              string
+	Quantity          pgtype.Numeric
+	UnitPriceMinor    int64
+	TaxRateBps        int32
+	NetMinor          int64
+	TaxMinor          int64
+	GrossMinor        int64
+	AcceptedQty       pgtype.Numeric
+	ShortClosedQty    pgtype.Numeric
+	InvoicedQty       pgtype.Numeric
+	CommittedMinor    int64
+}
+
+type Quotation struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	RequisitionID  uuid.UUID
+	SupplierID     uuid.UUID
+	Reference      string
+	State          string
+	ValidUntil     *time.Time
+	DeliveryDate   *time.Time
+	Terms          string
+	Currency       string
+	NetMinor       int64
+	TaxMinor       int64
+	GrossMinor     int64
+	CreatedBy      uuid.UUID
+	RecordedAt     *time.Time
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type QuotationLine struct {
+	ID                uuid.UUID
+	OrganizationID    uuid.UUID
+	QuotationID       uuid.UUID
+	Position          int16
+	Kind              string
+	RequisitionLineID *uuid.UUID
+	Description       string
+	Unit              string
+	Quantity          pgtype.Numeric
+	UnitPriceMinor    int64
+	TaxRateBps        int32
+	NetMinor          int64
+	TaxMinor          int64
+	GrossMinor        int64
+}
+
+type QuotationSelection struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	RequisitionID  uuid.UUID
+	QuotationID    uuid.UUID
+	Reason         string
+	SelectedBy     uuid.UUID
 	CreatedAt      time.Time
 }
 
@@ -264,6 +362,24 @@ type Site struct {
 	IsActive       bool
 }
 
+type Supplier struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	Code           string
+	Name           string
+	NameKey        string
+	ContactName    string
+	Email          string
+	Phone          string
+	Address        string
+	TaxNumber      string
+	PaymentTerms   string
+	IsActive       bool
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type User struct {
 	ID            uuid.UUID
 	Issuer        string
@@ -285,10 +401,11 @@ type WorkflowInstance struct {
 	ID                uuid.UUID
 	OrganizationID    uuid.UUID
 	WorkflowVersionID uuid.UUID
-	RequisitionID     uuid.UUID
+	RequisitionID     *uuid.UUID
 	State             string
 	CreatedAt         time.Time
 	CompletedAt       *time.Time
+	PurchaseOrderID   *uuid.UUID
 }
 
 type WorkflowStep struct {
