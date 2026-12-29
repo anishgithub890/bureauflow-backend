@@ -12,3 +12,4 @@ secrets/
 /bin/
 coverage.out
 node_modules/
+deployments.log

@@ -2,10 +2,13 @@
 # Runs once, when the PostgreSQL data volume is first created. Design: docs/architecture/DATABASE_DESIGN.md
 set -eu
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
-  -v owner_pw="$BF_OWNER_PASSWORD" -v app_pw="$BF_APP_PASSWORD" -v worker_pw="$BF_WORKER_PASSWORD" <<'SQL'
+  -v owner_pw="$BF_OWNER_PASSWORD" -v app_pw="$BF_APP_PASSWORD" -v worker_pw="$BF_WORKER_PASSWORD" \
+  -v backup_pw="$BF_BACKUP_PASSWORD" <<'SQL'
 CREATE ROLE bf_owner   LOGIN PASSWORD :'owner_pw';   -- migration job only
 CREATE ROLE bf_app     LOGIN PASSWORD :'app_pw';
 CREATE ROLE bf_worker  LOGIN PASSWORD :'worker_pw';
+CREATE ROLE bf_backup  LOGIN PASSWORD :'backup_pw' BYPASSRLS; -- reads everything, writes nothing
+GRANT pg_read_all_data TO bf_backup;
 CREATE ROLE bf_definer NOLOGIN BYPASSRLS;            -- owns a few reviewed functions
 GRANT bf_definer TO bf_owner;
 

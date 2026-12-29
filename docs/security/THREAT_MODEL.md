@@ -31,7 +31,7 @@ An outsider; a user of another tenant; an insider trying to approve or pay their
 | T13 | SQL injection | Parameterised queries through sqlc | N07 |
 | T14 | Rewriting history | No update or delete privilege on ledger, audit or decisions. **A database superuser still could** | N08 |
 | T15 | Secrets or personal data in logs | Allow-list of logged fields; database errors never returned | N09 |
-| T16 | Flooding or brute force | Rate limits per user, body limits, timeouts, page limits. **Requests without a valid token are not limited here**; the reverse proxy must limit them per address | N10 |
+| T16 | Flooding or brute force | Rate limits per user, body limits, timeouts, page limits. Caddy limits requests per address before they reach anything, and sign-in attempts to 20 a minute | N10, `make trial` |
 | T17 | Malicious upload | Quarantine, type taken from the content, scan, rejection of files that cannot be looked into, and download of only the scanned bytes. Separate storage keys and database rights: the API cannot release a file ([ADR 0017](../adr/0017-file-storage-and-scanning.md)) | N13 |
 | T18 | CSRF and XSS | SameSite cookies, origin checks, output escaping in the BFF and UI | UI phase |
 | T19 | Server-side request forgery | The API fetches no user-supplied URL; Keycloak and SMTP hosts come from configuration | review |
@@ -40,6 +40,7 @@ An outsider; a user of another tenant; an insider trying to approve or pay their
 | T22 | Budget balance revealed to someone without access | The error shows only the shortfall unless the actor has `budget.read` | N11 |
 | T23 | Spreadsheet formula hidden in a request and run by whoever opens an export | Formula signs neutralised in CSV files; every download audited | N14 |
 | T24 | Changing supplier details after approval | Printed details are fixed at issue; supplier changes are audited. **No bank details are stored** | N12 |
+| T25 | Losing the data, or an attacker destroying it | Encrypted backups at another provider, rehearsed restore. **The server's key can also delete backups**: turn on object lock there | FR17 |
 
 **T22 remainder:** a requester can still infer the balance from the shortfall and their own total. Hiding the shortfall would make the error much less useful, so this is accepted unless the owner disagrees.
 

@@ -1,6 +1,6 @@
 # Low-Level Design: States, Transactions, Rules
 
-Status: slices 1 to 6 are approved and built. The details for slice 7 were approved on 2026-12-29 and are not built yet. Endpoints are listed in the [API plan](API_PLAN.md), tables in the [database design](DATABASE_DESIGN.md).
+Status: all slices are approved and built. Endpoints are in [`openapi.yaml`](../../api/openapi.yaml).
 
 ## 1. Lock order
 
@@ -15,10 +15,10 @@ Every transaction takes the locks it needs in this order, skipping any it does n
 7. goods receipt lines
 8. approval instance, then task
 9. budget adjustment
-10. **budget**
+10. **budget**: first a place in the line (an advisory lock), then the row
 11. document counter
 
-The budget comes late because it is the most contended row, so it is held for the shortest time. Locks use `FOR NO KEY UPDATE`, which does not block foreign-key checks from other transactions.
+The budget comes late because it is the most contended row, so it is held for the shortest time. The line in front of the budget row is there because a row lock alone lets newcomers overtake, so that under load a few people waited until they got an error. Locks use `FOR NO KEY UPDATE`, which does not block foreign-key checks from other transactions.
 
 Every change to a quotation, and creating or issuing a PO, holds the requisition. So a requisition cannot be cancelled, reselected or ordered twice at the same moment.
 
@@ -355,7 +355,7 @@ Each document produces at most one reminder per rule and seven days of being lat
 
 **CSV files:** text starting with `=`, `+`, `-`, `@`, a tab or a line break gets a leading apostrophe, so a spreadsheet does not run it as a formula. Amounts are plain numbers in AED. Every download is written to the audit log.
 
-**Search** (`q`) finds text anywhere in a document's number, texts or supplier name, ignoring case. It has no index: with row-level security on, PostgreSQL does not use a trigram index for it, and reading one tenant's 4,000 documents took about 4 ms. Measure again in slice 7.
+**Search** (`q`) finds text anywhere in a document's number, texts or supplier name, ignoring case. It has no index: with row-level security on, PostgreSQL does not use a trigram index for it, and reading the 50,000 requests of one large company takes about 60 ms ([load test](LOAD_TEST.md)).
 
 ## 13. Operations
 
@@ -364,4 +364,4 @@ Each document produces at most one reminder per rule and seven days of being lat
 - **Alerts** are in `infrastructure/monitoring/rules`; each names its [runbook](../runbooks/README.md). `make alerts-check` proves that they fire, and that they stay quiet when all is well.
 - **Reconciliation** runs nightly and after each start, in one statement, so changes made meanwhile cannot look like differences. It checks the ledger, reservations, commitments and spend of budgets, the accepted and invoiced quantities of order lines, the allocated quantities of receipts, and paid totals. It reports differences and never repairs them.
 - **Dead events:** `worker replay <event-id> "<reason>"` puts one back in the queue and writes the reason to the tenant's audit log.
-- **Backups:** see slice 7b in the [plan](../README.md).
+- **Backups:** nightly and before each deployment; one day of work at most is lost. See [ADR 0019](../adr/0019-production-and-backups.md) and the [runbook](../runbooks/backup-and-restore.md).

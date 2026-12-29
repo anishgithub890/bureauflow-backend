@@ -18,7 +18,7 @@ The specification names MinIO "or compatible". The MinIO repository is now archi
 ## Consequences
 The upload URL stays valid for a few minutes, so a user could replace the quarantined file after the scan. Copying the scanned bytes makes that harmless. ClamAV's documentation advises 3 to 4 GB of memory, which raises the size of the server; this is the main cost.
 
-The trial with the pinned SeaweedFS 4.59 passed: a signed upload accepts only the announced size and path, expired and changed URLs are refused, and browsers may upload only from the web app. The tests in `tests/files` repeat this against the real services. Still open for slice 7: the same behind the production proxy.
+The trial with the pinned SeaweedFS 4.59 passed: a signed upload accepts only the announced size and path, expired and changed URLs are refused, and browsers may upload only from the web app. The tests in `tests/files` repeat this against the real services. `make trial` repeats an upload and a download behind the production proxy.
 
 SeaweedFS has internal ports without authentication. They listen only inside its own container; only the S3 port is reachable.
 

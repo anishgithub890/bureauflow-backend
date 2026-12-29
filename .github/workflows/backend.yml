@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [lint, coverage, vuln, generate-check, scan, alerts-check]
+        target: [lint, coverage, vuln, generate-check, scan, scan-production, alerts-check]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-go@v7.1.0
@@ -33,3 +33,11 @@ jobs:
       - run: curl --fail --silent --show-error http://127.0.0.1:8080/readyz
       - if: failure()
         run: docker compose logs
+
+  # Deploys the production setup, backs it up, loses it and restores it.
+  production-trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: make trial

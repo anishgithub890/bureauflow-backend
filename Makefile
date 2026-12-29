@@ -6,7 +6,7 @@ TRIVY := aquasec/trivy:0.77.0
 TOOL := go tool -modfile=tools/go.mod
 CORE := $(shell go list ./internal/... ./migrations/... | grep -v -e /store$$ -e /openapi$$ | paste -sd, -)
 
-.PHONY: help setup dev monitoring alerts-check migrate generate generate-check test test-short coverage lint vuln build scan token logs down
+.PHONY: help setup dev monitoring alerts-check migrate generate generate-check test test-short coverage lint vuln build scan scan-production production-env production-images trial load token logs down
 
 help: ## List commands
 	@awk -F':.*## ' '/^[a-z-]+:.*## /{printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -55,6 +55,25 @@ build: setup ## Build the backend image
 scan: build ## Scan the image for serious vulnerabilities
 	docker save bureauflow-backend:dev | docker run --rm -i -v bureauflow-trivy-cache:/root/.cache --entrypoint sh $(TRIVY) -c \
 	  'cat > /tmp/image.tar && trivy image --quiet --input /tmp/image.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1'
+
+scan-production: production-images ## Scan the images that only production needs
+	for image in bureauflow-caddy:dev bureauflow-backup:dev; do \
+	  docker save $$image | docker run --rm -i -v "$(CURDIR)/infrastructure/backup/trivyignore.yaml":/ignore.yaml:ro --entrypoint sh $(TRIVY) -c \
+	    'cat > /tmp/image.tar && trivy image --quiet --input /tmp/image.tar --ignorefile /ignore.yaml --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1' \
+	  || exit 1; done
+
+production-env: ## On the server: create .env.production with random passwords
+	@sh infrastructure/docker/setup-env.sh infrastructure/production/.env.example .env.production
+
+production-images: ## Build the images that only production needs
+	docker build --tag bureauflow-caddy:dev infrastructure/production/caddy
+	docker build --tag bureauflow-backup:dev infrastructure/backup
+
+trial: build production-images ## Rehearse production here: deploy, back up, lose everything, restore
+	bash infrastructure/production/trial.sh
+
+load: build ## Measure speed with 100 companies and up to 500 people (4 minutes)
+	bash tests/load/run.sh
 
 token: ## Print an access token for a demo user, e.g. make token USER_NAME=amira
 	@sh infrastructure/docker/dev-token.sh $(or $(USER_NAME),amira)

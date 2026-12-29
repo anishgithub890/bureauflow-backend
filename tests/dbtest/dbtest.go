@@ -57,7 +57,7 @@ func startPostgres() (URLs, error) {
 			ExposedPorts: []string{"5432/tcp"},
 			Env: map[string]string{
 				"POSTGRES_PASSWORD": password, "POSTGRES_DB": "bureauflow",
-				"BF_OWNER_PASSWORD": password, "BF_APP_PASSWORD": password, "BF_WORKER_PASSWORD": password,
+				"BF_OWNER_PASSWORD": password, "BF_APP_PASSWORD": password, "BF_WORKER_PASSWORD": password, "BF_BACKUP_PASSWORD": password,
 			},
 			Files: []testcontainers.ContainerFile{{
 				HostFilePath: script, ContainerFilePath: "/docker-entrypoint-initdb.d/10-roles.sh", FileMode: 0o755,

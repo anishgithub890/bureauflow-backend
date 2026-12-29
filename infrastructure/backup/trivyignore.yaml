@@ -1,0 +1,22 @@
+# Accepted for a limited time. After the date the scan fails again: update restic and rclone.
+vulnerabilities:
+  - id: CVE-2026-97044
+    paths: [usr/local/bin/restic, usr/local/bin/rclone]
+    expired_at: 2027-02-28
+    statement: restic and rclone have no release with the fix yet. They only contact the storage chosen by the operator, serve nothing and use no proxy.
+  - id: CVE-2026-97048
+    paths: [usr/local/bin/restic, usr/local/bin/rclone]
+    expired_at: 2027-02-28
+    statement: restic and rclone have no release with the fix yet. They only contact the storage chosen by the operator, serve nothing and use no proxy.
+  - id: CVE-2026-97049
+    paths: [usr/local/bin/restic, usr/local/bin/rclone]
+    expired_at: 2027-02-28
+    statement: restic and rclone have no release with the fix yet. They only contact the storage chosen by the operator, serve nothing and use no proxy.
+  - id: CVE-2026-97050
+    paths: [usr/local/bin/restic, usr/local/bin/rclone]
+    expired_at: 2027-02-28
+    statement: restic and rclone have no release with the fix yet. They only contact the storage chosen by the operator, serve nothing and use no proxy.
+  - id: CVE-2026-97053
+    paths: [usr/local/bin/restic, usr/local/bin/rclone]
+    expired_at: 2027-02-28
+    statement: restic and rclone have no release with the fix yet. They only contact the storage chosen by the operator, serve nothing and use no proxy.

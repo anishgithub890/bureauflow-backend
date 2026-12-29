@@ -1,0 +1,316 @@
+# One server with everything. Only Caddy is reachable from outside; the ports on 127.0.0.1 are
+# for people who are signed in to the server. How to use it: docs/runbooks/deployment.md
+name: bureauflow
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 20m, max-file: "10" } }
+
+x-backend: &backend
+  <<: *common
+  image: ${BACKEND_IMAGE:?}
+  read_only: true
+  cap_drop: [ALL]
+  stop_grace_period: 25s
+
+x-email: &email
+  SMTP_HOST: ${SMTP_HOST:?}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USERNAME: ${SMTP_USERNAME-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD-}
+  SMTP_FROM: BureauFlow <${SMTP_FROM_ADDRESS:?}>
+  WEB_BASE_URL: https://${APP_DOMAIN:?}${PUBLIC_PORT-}
+
+services:
+  caddy:
+    <<: *common
+    image: ${CADDY_IMAGE:?}
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?}
+      AUTH_DOMAIN: ${AUTH_DOMAIN:?}
+      FILES_DOMAIN: ${FILES_DOMAIN:?}
+      CADDY_GLOBAL: ${CADDY_GLOBAL-}
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443", "${HTTPS_PORT:-443}:443/udp"]
+    volumes: ["caddy-data:/data", "caddy-config:/config"]
+    networks:
+      front: { aliases: ["${AUTH_DOMAIN:?}"] } # the web app reaches the login without leaving the server
+
+  web:
+    <<: *common
+    image: ${WEB_IMAGE:?}
+    cap_drop: [ALL]
+    environment:
+      APP_URL: https://${APP_DOMAIN:?}${PUBLIC_PORT-}
+      API_URL: http://api:8080/api/v1
+      OIDC_ISSUER: https://${AUTH_DOMAIN:?}${PUBLIC_PORT-}/realms/bureauflow
+      OIDC_CLIENT_ID: bureauflow-web
+      OIDC_CLIENT_SECRET: ${KEYCLOAK_WEB_SECRET:?}
+      SESSION_REDIS_URL: redis://:${SESSION_REDIS_PASSWORD:?}@sessions:6379/0
+    healthcheck: # any answer below 500 will do
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    networks: [front, back]
+
+  sessions: # login sessions of the web app; a restart signs everyone out
+    <<: *common
+    image: redis:8.8.6-alpine3.23@sha256:4b830f6ad71812b89ad3b7763b41db50258020b466deed3be33cfd60b40a0180
+    environment: { REDISCLI_AUTH: "${SESSION_REDIS_PASSWORD:?}" }
+    command: ["sh", "-c", 'exec redis-server --save "" --appendonly no --requirepass "$$REDISCLI_AUTH"']
+    user: redis
+    read_only: true
+    cap_drop: [ALL]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 10 }
+    networks: [back]
+
+  redis: # rate limits only
+    <<: *common
+    image: redis:8.8.6-alpine3.23@sha256:4b830f6ad71812b89ad3b7763b41db50258020b466deed3be33cfd60b40a0180
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-ttl"]
+    user: redis
+    read_only: true
+    cap_drop: [ALL]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 10 }
+    networks: [back]
+
+  postgres:
+    <<: *common
+    image: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    shm_size: 256mb
+    environment:
+      POSTGRES_DB: bureauflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      BF_OWNER_PASSWORD: ${BF_OWNER_PASSWORD:?}
+      BF_APP_PASSWORD: ${BF_APP_PASSWORD:?}
+      BF_WORKER_PASSWORD: ${BF_WORKER_PASSWORD:?}
+      BF_BACKUP_PASSWORD: ${BF_BACKUP_PASSWORD:?}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infrastructure/docker/postgres/10-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+      - ./infrastructure/production/postgres/20-keycloak.sh:/docker-entrypoint-initdb.d/20-keycloak.sh:ro
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "bureauflow"], interval: 3s, timeout: 3s, retries: 40 }
+    networks: [back]
+
+  migrate: # started by deploy.sh, never by itself
+    <<: *backend
+    restart: "no"
+    profiles: [jobs]
+    command: ["/app/migrate"]
+    environment: { DATABASE_URL: "postgres://bf_owner:${BF_OWNER_PASSWORD:?}@postgres:5432/bureauflow?sslmode=disable" }
+    networks: [back]
+
+  api:
+    <<: *backend
+    command: ["/app/api"]
+    environment:
+      <<: *email
+      DATABASE_URL: postgres://bf_app:${BF_APP_PASSWORD:?}@postgres:5432/bureauflow?sslmode=disable
+      DB_MAX_CONNS: ${API_DB_CONNS:-20}
+      METRICS_ADDR: ":9090"
+      REDIS_URL: redis://redis:6379/0
+      OIDC_ISSUER: https://${AUTH_DOMAIN:?}${PUBLIC_PORT-}/realms/bureauflow
+      OIDC_KEYS_URL: http://keycloak:8080/realms/bureauflow/protocol/openid-connect/certs
+      STORAGE_ENDPOINT: https://${FILES_DOMAIN:?}${PUBLIC_PORT-}
+      STORAGE_ACCESS_KEY: api
+      STORAGE_SECRET_KEY: ${STORAGE_API_SECRET:?}
+    healthcheck: { test: ["CMD", "/app/api", "healthcheck"], interval: 10s, timeout: 4s, retries: 5, start_period: 10s }
+    networks: [back]
+
+  worker:
+    <<: *backend
+    command: ["/app/worker"]
+    environment:
+      <<: *email
+      DATABASE_URL: postgres://bf_worker:${BF_WORKER_PASSWORD:?}@postgres:5432/bureauflow?sslmode=disable
+      METRICS_ADDR: ":9090"
+      STORAGE_ENDPOINT: http://storage:8333
+      STORAGE_ACCESS_KEY: worker
+      STORAGE_SECRET_KEY: ${STORAGE_WORKER_SECRET:?}
+      SCANNER_ADDR: scanner:3310
+    healthcheck: { test: ["CMD", "/app/worker", "healthcheck"], interval: 10s, timeout: 4s, retries: 5, start_period: 10s }
+    networks: [back]
+
+  keycloak:
+    <<: *common
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+    cap_drop: [ALL]
+    command: ["start", "--import-realm"] # an existing realm is left as it is
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      KC_HOSTNAME: https://${AUTH_DOMAIN:?}${PUBLIC_PORT-}
+      KC_HOSTNAME_ADMIN: http://localhost:${KEYCLOAK_ADMIN_PORT:-8081}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HTTP_ENABLED: "true" # behind Caddy, on the internal network
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      APP_URL: https://${APP_DOMAIN:?}${PUBLIC_PORT-}
+      KEYCLOAK_WEB_SECRET: ${KEYCLOAK_WEB_SECRET:?}
+      SMTP_HOST: ${SMTP_HOST:?}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_USERNAME: ${SMTP_USERNAME-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD-}
+      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:?}
+    ports: ["127.0.0.1:${KEYCLOAK_ADMIN_PORT:-8081}:8080"]
+    volumes:
+      - ./infrastructure/production/keycloak:/opt/keycloak/data/import:ro
+      - ./infrastructure/docker/keycloak-themes:/opt/keycloak/themes:ro
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ' 200 ' <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+    depends_on: { postgres: { condition: service_healthy } }
+    networks: [front, back]
+
+  storage:
+    <<: *common
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    command: >-
+      server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/etc/seaweedfs/s3.json
+      -s3.allowedOrigins=https://${APP_DOMAIN:?}${PUBLIC_PORT-} -master.volumeSizeLimitMB=1024 -master.telemetry=false
+    volumes: ["storage-data:/data"]
+    configs: [{ source: storage-keys, target: /etc/seaweedfs/s3.json }]
+    healthcheck: { test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"], interval: 5s, timeout: 3s, retries: 40 }
+    networks: [front, back]
+
+  storage-setup:
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    profiles: [jobs]
+    network_mode: service:storage
+    entrypoint: ["sh", "/setup.sh"]
+    volumes: ["./infrastructure/docker/storage/create-buckets.sh:/setup.sh:ro"]
+    depends_on: { storage: { condition: service_healthy } }
+
+  scanner:
+    <<: *common
+    image: clamav/clamav:1.5.5-debian-unprivileged@sha256:b3270869eb25ca2d1688186d10b6a5d0552bb7c675216eab7c41c5b1d3c8ae08
+    cap_drop: [ALL]
+    mem_limit: 2g # loading new signatures briefly needs twice the usual memory
+    environment: { CLAMD_CONF_AlertEncryptedDoc: "yes", CLAMD_CONF_AlertExceedsMax: "yes" }
+    volumes: ["scanner-signatures:/var/lib/clamav"]
+    networks: [back]
+
+  backup:
+    <<: *common
+    image: ${BACKUP_IMAGE:?}
+    cap_drop: [ALL]
+    environment: &backup
+      PGHOST: postgres
+      PGUSER: bf_backup
+      PGPASSWORD: ${BF_BACKUP_PASSWORD:?}
+      RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:?}
+      RESTIC_PASSWORD: ${BACKUP_PASSWORD:?}
+      RESTIC_CACHE_DIR: /tmp/restic
+      AWS_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_SECRET_KEY-}
+      BACKUP_HOUR: ${BACKUP_HOUR:-22}
+      RCLONE_S3_PROVIDER: SeaweedFS
+      RCLONE_S3_ENDPOINT: http://storage:8333
+      RCLONE_S3_ACCESS_KEY_ID: backup
+      RCLONE_S3_SECRET_ACCESS_KEY: ${STORAGE_BACKUP_SECRET:?}
+      RCLONE_S3_NO_CHECK_BUCKET: "true"
+    volumes: ["backup-files:/files", "backup-metrics:/metrics"]
+    networks: [back]
+
+  restore: # see docs/runbooks/backup-and-restore.md
+    image: ${BACKUP_IMAGE:?}
+    profiles: [jobs]
+    command: ["restore.sh"]
+    environment:
+      <<: *backup
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      RCLONE_S3_ACCESS_KEY_ID: worker # may write to the bucket for checked files
+      RCLONE_S3_SECRET_ACCESS_KEY: ${STORAGE_WORKER_SECRET:?}
+    volumes: ["backup-files:/files"]
+    networks: [back]
+
+  prometheus:
+    <<: *common
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=90d", "--storage.tsdb.retention.size=5GB"]
+    volumes:
+      - ./infrastructure/production/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/monitoring/rules:/etc/prometheus/rules:ro
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [back]
+
+  alertmanager:
+    <<: *common
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    configs: [{ source: alertmanager, target: /etc/alertmanager/alertmanager.yml }]
+    networks: [back]
+
+  node-exporter: # disk and memory of the server, and the time of the last backup
+    <<: *common
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    command: ["--path.rootfs=/host", "--collector.textfile.directory=/metrics"]
+    volumes: ["/:/host:ro,rslave", "backup-metrics:/metrics:ro"]
+    networks: [back]
+
+  grafana:
+    <<: *common
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/bureauflow.json
+    volumes:
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3001:3000"]
+    networks: [back]
+
+networks:
+  front: # what Caddy can reach
+  back: # everything else, including the API and the databases
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  storage-data:
+  scanner-signatures:
+  backup-files:
+  backup-metrics:
+  prometheus-data:
+
+configs:
+  storage-keys:
+    content: |
+      {"identities": [
+        {"name": "api", "credentials": [{"accessKey": "api", "secretKey": "${STORAGE_API_SECRET:?}"}],
+         "actions": ["Write:quarantine", "Read:clean"]},
+        {"name": "worker", "credentials": [{"accessKey": "worker", "secretKey": "${STORAGE_WORKER_SECRET:?}"}],
+         "actions": ["Read:quarantine", "Write:quarantine", "Write:clean"]},
+        {"name": "backup", "credentials": [{"accessKey": "backup", "secretKey": "${STORAGE_BACKUP_SECRET:?}"}],
+         "actions": ["Read:clean", "List:clean"]}
+      ]}
+  alertmanager:
+    content: |
+      global:
+        smtp_smarthost: "${SMTP_HOST:?}:${SMTP_PORT:-587}"
+        smtp_from: "${SMTP_FROM_ADDRESS:?}"
+        smtp_auth_username: "${SMTP_USERNAME-}"
+        smtp_auth_password: "${SMTP_PASSWORD-}"
+        smtp_require_tls: ${SMTP_REQUIRE_TLS:-true}
+      route:
+        receiver: operators
+        group_by: [alertname]
+        repeat_interval: 12h
+        routes: [{ matchers: [severity="page"], repeat_interval: 1h }]
+      receivers: [{ name: operators, email_configs: [{ to: "${ALERT_EMAIL:?}", send_resolved: true }] }]

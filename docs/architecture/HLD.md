@@ -123,9 +123,9 @@ From slice 3 on, services return the generated API types. A replayed request mus
 
 ## 7. Sizing
 
-Targets from the specification (p95 reads under 200 ms, writes under 500 ms) are goals, not measurements. The expected bottleneck is the budget row lock: writes to one budget run one at a time. Different budgets do not affect each other. Slice 7 measures this with k6.
+Targets from the specification (p95 reads under 200 ms, writes under 500 ms) are the goals. The expected bottleneck is the budget row lock: writes to one budget run one at a time. Different budgets do not affect each other. The [load test](LOAD_TEST.md) confirms both: the goals were met with 500 people, and one budget handled 300 requests a second.
 
-## 7. Deployment (slice 7)
+## 8. Deployment
 
 One Linux server runs everything with Docker Compose. Only the proxy is reachable from outside.
 
@@ -143,9 +143,11 @@ flowchart LR
   Worker --> ClamAV
   Worker --> SMTP
   PG --> Backup[Encrypted backup, off the server]
+  Files --> Backup
 ```
 
 - The Go API is not published; the web app calls it on the internal network.
 - Keycloak runs in production mode with its own database and its own realm, without demo users or the token command.
 - CI builds and scans images. A person approves each deployment. Migrations run as a separate job after a backup.
 - One server is not highly available. That is acceptable for a pilot and must be said to customers.
+- Reasons and limits: [ADR 0019](../adr/0019-production-and-backups.md). Steps: [deployment runbook](../runbooks/deployment.md).

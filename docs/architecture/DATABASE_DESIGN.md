@@ -112,6 +112,10 @@ Every table also has `id`, `organization_id`, `created_at`, tenant foreign keys,
 
 Two functions for the worker, owned by `bf_definer`: `app.reconciliation_differences()` lists every stored total that does not equal the records behind it, and `app.files_waiting()` counts files not yet checked. They return record IDs and times, never amounts, so the worker still cannot read any. The earlier plan was to give the worker read rights on the amounts; this is stricter.
 
+### Migration 10 (slice 7, built)
+
+An index for the approval inbox, and `overdue_items` with `CASE` instead of `COALESCE` in one join. **Rule for new queries:** with row-level security, a join or filter on an expression can use an index only if PostgreSQL knows the expression to be harmless. `CASE` is, `COALESCE` is not. Check plans as `bf_app`, never as an administrator ([load test](LOAD_TEST.md)).
+
 `departments` appears in the specification but no workflow uses it, so it is left out until one does.
 
 ## 7. Operations

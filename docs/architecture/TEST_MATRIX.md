@@ -26,7 +26,7 @@ All tests live in `tests/<package>`, apart from the code they test, so they use 
 | FR14 | 4, 5 | Close refused with open obligations; cancel and short-close release the right commitment; close works when a remainder is worth 0 fils |
 | FR15 | 2–6 | Every endpoint tested with a second tenant: 404 and no content. Lists, search, comments, timelines, dashboard and reports show each role only what it may open |
 | FR16 | 3, 6 | Worker crash, retry, lease expiry and dead-letter; one notification per event and recipient; the right people for every event, and only those who may read the document; one reminder a week |
-| FR17 | 1, 7 | Clean checkout starts from documented commands; backup restored into an empty database |
+| FR17 | 1, 7 | Clean checkout starts from documented commands; `make trial` deploys the production setup, backs it up, destroys it, restores it and compares every row, right and file |
 
 ## Negative and security tests
 

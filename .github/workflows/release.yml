@@ -1,0 +1,29 @@
+# Publishes the images of a tagged version. It does not deploy anything. To require a person's
+# approval, add reviewers to the environment "release" in the settings of the repository.
+name: release
+on:
+  push: { tags: ['v*'] }
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    environment: release
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: make scan scan-production
+      - name: Publish
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREFIX: ghcr.io/${{ github.repository }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          for name in backend caddy backup; do
+            image="${PREFIX,,}/$name:$GITHUB_REF_NAME"
+            docker tag "bureauflow-$name:dev" "$image"
+            docker push --quiet "$image"
+            echo "${name^^}_IMAGE=$(docker inspect --format '{{index .RepoDigests 0}}' "$image")" >> "$GITHUB_STEP_SUMMARY"
+          done

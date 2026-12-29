@@ -1,0 +1,71 @@
+# The only program that the internet can reach. It gets and renews the certificates.
+{
+	{$CADDY_GLOBAL}
+	order rate_limit before basic_auth
+}
+
+(limits) {
+	rate_limit {
+		zone {args[0]} {
+			key {client_ip}
+			events {args[1]}
+			window 1m
+		}
+	}
+	header Strict-Transport-Security "max-age=31536000"
+	header -Server
+}
+
+{$APP_DOMAIN} {
+	import limits app 600
+	request_body {
+		max_size 2MB
+	}
+	reverse_proxy web:3000
+}
+
+# Login. The admin console and the master realm are reachable only from the server itself.
+{$AUTH_DOMAIN} {
+	import limits auth 300
+	@attempt {
+		method POST
+		path /realms/bureauflow/login-actions/*
+	}
+	rate_limit @attempt {
+		zone login {
+			key {client_ip}
+			events 20
+			window 1m
+		}
+	}
+	@public path /realms/bureauflow/* /resources/* /.well-known/*
+	handle @public {
+		reverse_proxy keycloak:8080
+	}
+	respond 404
+}
+
+# Files: only signed uploads to quarantine and signed downloads of checked files.
+{$FILES_DOMAIN} {
+	import limits files 120
+	request_body {
+		max_size 11MB
+	}
+	@upload {
+		method PUT OPTIONS
+		path /quarantine/*
+		query X-Amz-Signature=*
+	}
+	@download {
+		method GET
+		path /clean/*
+		query X-Amz-Signature=*
+	}
+	handle @upload {
+		reverse_proxy storage:8333
+	}
+	handle @download {
+		reverse_proxy storage:8333
+	}
+	respond 404
+}
