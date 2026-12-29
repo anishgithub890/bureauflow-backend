@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 
 	"github.com/go-chi/chi/v5"
@@ -19,8 +20,17 @@ import (
 
 const healthcheckArg = "healthcheck"
 
-// Register adds a program's own routes to the router.
-type Register func(router chi.Router, db *database.DB)
+// Runtime gives a program what the shared start-up has prepared.
+type Runtime struct {
+	Router chi.Router
+	DB     *database.DB
+	Logger *slog.Logger
+	// OnStop registers a function to call after the last request has finished.
+	OnStop func(func() error)
+}
+
+// Register sets up a program's own routes and connections.
+type Register func(ctx context.Context, runtime Runtime) error
 
 // Main runs a program until it receives SIGINT or SIGTERM and returns its exit code.
 // With the argument "healthcheck" it probes the running instance instead.
@@ -54,7 +64,21 @@ func Run(ctx context.Context, name string, register Register) error {
 	defer db.Close()
 
 	router := httpserver.NewRouter(logger, db.Ping)
-	register(router, db)
+	var stops []func() error
+	defer func() {
+		for _, stop := range slices.Backward(stops) {
+			if err := stop(); err != nil {
+				logger.WarnContext(ctx, "clean up", "error", err)
+			}
+		}
+	}()
+	err = register(ctx, Runtime{
+		Router: router, DB: db, Logger: logger,
+		OnStop: func(stop func() error) { stops = append(stops, stop) },
+	})
+	if err != nil {
+		return err
+	}
 
 	listener, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.HTTPAddr)
 	if err != nil {

@@ -2,15 +2,40 @@
 package main
 
 import (
+	"context"
 	"os"
+	"strings"
+	"time"
 
-	"github.com/go-chi/chi/v5"
-
-	"bureauflow/internal/platform/database"
+	"bureauflow/internal/app"
+	"bureauflow/internal/identity"
+	"bureauflow/internal/platform/mail"
+	"bureauflow/internal/platform/ratelimit"
 	"bureauflow/internal/platform/service"
 )
 
-func main() { os.Exit(service.Main("api", os.Args[1:], registerRoutes)) }
+func main() { os.Exit(service.Main("api", os.Args[1:], register)) }
 
-// registerRoutes is the composition root. Modules are wired here from slice 2 on.
-func registerRoutes(chi.Router, *database.DB) {}
+func register(ctx context.Context, rt service.Runtime) error {
+	cfg, err := loadConfig()
+	if err != nil {
+		return err
+	}
+	redis, err := ratelimit.NewClient(cfg.RedisURL)
+	if err != nil {
+		return err
+	}
+	rt.OnStop(redis.Close)
+	mailer, err := mail.NewSender(cfg.Mail)
+	if err != nil {
+		return err
+	}
+	return app.Mount(rt.Router, app.Dependencies{
+		DB:            rt.DB,
+		Logger:        rt.Logger,
+		Authenticator: identity.NewAuthenticator(ctx, cfg.Identity, rt.DB, rt.Logger),
+		Limiter:       ratelimit.New(redis, rt.Logger, time.Now),
+		Mailer:        mailer,
+		WebBaseURL:    strings.TrimRight(cfg.WebBaseURL, "/"),
+	})
+}

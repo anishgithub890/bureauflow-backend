@@ -500,7 +500,7 @@ CREATE INDEX audit_logs_entity_idx ON audit_logs (organization_id, entity_type, 
 CREATE INDEX audit_logs_time_idx ON audit_logs (organization_id, created_at DESC, id DESC);
 
 -- ---------- lookups needed before a tenant is known ----------
-CREATE FUNCTION app.upsert_user(p_id uuid, p_issuer text, p_subject text, p_email text,
+CREATE FUNCTION app.sync_user(p_id uuid, p_issuer text, p_subject text, p_email text,
                                 p_verified boolean, p_name text) RETURNS uuid
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   INSERT INTO users (id, issuer, subject, email, email_verified, display_name)
@@ -517,9 +517,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
 
 GRANT SELECT, INSERT, UPDATE ON users TO bf_definer;
 GRANT SELECT ON invitations TO bf_definer;
-REVOKE EXECUTE ON FUNCTION app.upsert_user(uuid,text,text,text,boolean,text), app.invitation_org(bytea) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.upsert_user(uuid,text,text,text,boolean,text), app.invitation_org(bytea) TO bf_app;
-ALTER FUNCTION app.upsert_user(uuid,text,text,text,boolean,text) OWNER TO bf_definer;
+REVOKE EXECUTE ON FUNCTION app.sync_user(uuid,text,text,text,boolean,text), app.invitation_org(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.sync_user(uuid,text,text,text,boolean,text), app.invitation_org(bytea) TO bf_app;
+ALTER FUNCTION app.sync_user(uuid,text,text,text,boolean,text) OWNER TO bf_definer;
 ALTER FUNCTION app.invitation_org(bytea) OWNER TO bf_definer;
 
 -- ---------- row-level security ----------

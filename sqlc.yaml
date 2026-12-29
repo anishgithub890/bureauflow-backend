@@ -1,0 +1,72 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/identity.sql
+    gen:
+      go:
+        package: store
+        out: internal/identity/store
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          - { db_type: uuid, go_type: { import: github.com/google/uuid, type: UUID } }
+          - { db_type: uuid, nullable: true, go_type: { import: github.com/google/uuid, type: UUID, pointer: true } }
+          - { db_type: timestamptz, go_type: time.Time }
+          - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/authorization.sql
+    gen:
+      go:
+        package: store
+        out: internal/authorization/store
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          - { db_type: uuid, go_type: { import: github.com/google/uuid, type: UUID } }
+          - { db_type: uuid, nullable: true, go_type: { import: github.com/google/uuid, type: UUID, pointer: true } }
+          - { db_type: timestamptz, go_type: time.Time }
+          - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/organization.sql
+    gen:
+      go:
+        package: store
+        out: internal/organization/store
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          - { db_type: uuid, go_type: { import: github.com/google/uuid, type: UUID } }
+          - { db_type: uuid, nullable: true, go_type: { import: github.com/google/uuid, type: UUID, pointer: true } }
+          - { db_type: timestamptz, go_type: time.Time }
+          - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/project.sql
+    gen:
+      go:
+        package: store
+        out: internal/project/store
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          - { db_type: uuid, go_type: { import: github.com/google/uuid, type: UUID } }
+          - { db_type: uuid, nullable: true, go_type: { import: github.com/google/uuid, type: UUID, pointer: true } }
+          - { db_type: timestamptz, go_type: time.Time }
+          - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/audit.sql
+    gen:
+      go:
+        package: store
+        out: internal/audit/store
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        overrides:
+          - { db_type: uuid, go_type: { import: github.com/google/uuid, type: UUID } }
+          - { db_type: uuid, nullable: true, go_type: { import: github.com/google/uuid, type: UUID, pointer: true } }
+          - { db_type: timestamptz, go_type: time.Time }
+          - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }

@@ -2,7 +2,7 @@
 
 Status: approved 2026-12-29. The tables for slices 2 and 3 are exact and live in [`schema/01_core.sql`](schema/01_core.sql), with roles in [`schema/00_roles.sql`](schema/00_roles.sql). Later tables are outlined in section 6 and finalised just before each slice.
 
-These files are a reference. Slice work turns them into Goose migrations.
+These files are a reference. Slice work turns them into Goose migrations, which are the truth once written: `migrations/00002_identity_tenancy_projects.sql` implements slice 2.
 
 ## 1. Conventions
 
@@ -21,7 +21,7 @@ These files are a reference. Slice work turns them into Goose migrations.
 | `bf_worker` | Worker | Claims outbox rows across tenants; everything else needs a tenant |
 | `bf_definer` | Nobody logs in | Bypasses RLS; owns three small functions |
 
-The three privileged functions are `apply_budget_movement` (trigger), `upsert_user` (login) and `invitation_org` (finds the tenant for a token). Changes to them need a security review.
+The three privileged functions are `apply_budget_movement` (trigger), `sync_user` (login) and `invitation_org` (finds the tenant for a token). Changes to them need a security review.
 
 ## 3. Tenant isolation
 

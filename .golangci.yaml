@@ -4,11 +4,67 @@ linters:
   settings:
     depguard:
       rules:
-        platform-is-the-bottom-layer: # module rules are added with each module (HLD section 3)
+        platform-is-the-bottom-layer: # add rules with each new module (HLD section 3)
           files: ["**/internal/platform/**"]
           deny:
             - { pkg: bureauflow/tests, desc: application code must not depend on test helpers }
             - { pkg: bureauflow/internal/openapi, desc: platform packages must not depend on the API contract }
+        identity:
+          files: ["**/internal/identity/**"]
+          deny:
+            - { pkg: bureauflow/internal/authorization, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/organization, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/project, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/auditlog, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/app, desc: see the module table in HLD section 3 }
+        authorization:
+          files: ["**/internal/authorization/**"]
+          deny:
+            - { pkg: bureauflow/internal/organization, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/project, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/auditlog, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/app, desc: see the module table in HLD section 3 }
+        audit:
+          files: ["**/internal/audit/**"]
+          deny:
+            - { pkg: bureauflow/internal/identity, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/authorization, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/organization, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/project, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/auditlog, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/app, desc: see the module table in HLD section 3 }
+        organization:
+          files: ["**/internal/organization/**"]
+          deny:
+            - { pkg: bureauflow/internal/project, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/auditlog, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/app, desc: see the module table in HLD section 3 }
+        project:
+          files: ["**/internal/project/**"]
+          deny:
+            - { pkg: bureauflow/internal/organization, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/auditlog, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/app, desc: see the module table in HLD section 3 }
+        identity-tables:
+          files: ["!**/internal/identity/**"]
+          deny:
+            - { pkg: bureauflow/internal/identity/store, desc: only the owner of a table may write it }
+        authorization-tables:
+          files: ["!**/internal/authorization/**"]
+          deny:
+            - { pkg: bureauflow/internal/authorization/store, desc: only the owner of a table may write it }
+        organization-tables:
+          files: ["!**/internal/organization/**"]
+          deny:
+            - { pkg: bureauflow/internal/organization/store, desc: only the owner of a table may write it }
+        project-tables:
+          files: ["!**/internal/project/**"]
+          deny:
+            - { pkg: bureauflow/internal/project/store, desc: only the owner of a table may write it }
+        audit-tables:
+          files: ["!**/internal/audit/**"]
+          deny:
+            - { pkg: bureauflow/internal/audit/store, desc: only the owner of a table may write it }
   exclusions:
     generated: strict
     rules:

@@ -1,6 +1,6 @@
 # Threat Model
 
-Status: proposed design. Nothing here is implemented or tested yet; test IDs refer to the [test matrix](../architecture/TEST_MATRIX.md). Reviewed again at each slice.
+Status: controls T01–T04, T10–T13, T15, T16 and T20 are implemented for the slice 2 features; the rest is design. Nobody other than the author has reviewed them yet. Test IDs refer to the [test matrix](../architecture/TEST_MATRIX.md). Reviewed again at each slice.
 
 ## What we protect
 1. Separation between tenants
@@ -31,12 +31,12 @@ An outsider; a user of another tenant; an insider trying to approve or pay their
 | T13 | SQL injection | Parameterised queries through sqlc | N07 |
 | T14 | Rewriting history | No update or delete privilege on ledger, audit or decisions. **A database superuser still could** | N08 |
 | T15 | Secrets or personal data in logs | Allow-list of logged fields; database errors never returned | N09 |
-| T16 | Flooding or brute force | Rate limits, body limits, timeouts, page limits | N10 |
+| T16 | Flooding or brute force | Rate limits per user, body limits, timeouts, page limits. **Requests without a valid token are not limited here**; the reverse proxy must limit them per address | N10 |
 | T17 | Malicious upload | No uploads until scanning exists (slice 6) | slice 6 |
 | T18 | CSRF and XSS | SameSite cookies, origin checks, output escaping in the BFF and UI | UI phase |
 | T19 | Server-side request forgery | The API fetches no user-supplied URL; Keycloak and SMTP hosts come from configuration | review |
 | T20 | Vulnerable dependency or image | Pinned versions; govulncheck and Trivy in CI | CI |
-| T21 | Misuse of the RLS-bypassing functions | Three functions, fixed `search_path`, minimal grants, review required | N02 |
+| T21 | Misuse of the RLS-bypassing functions | Three functions (two exist so far), fixed `search_path`, minimal grants, review required | N02 |
 | T22 | Budget balance revealed to someone without access | The error shows only the shortfall unless the actor has `budget.read` | N11 |
 
 **T22 remainder:** a requester can still infer the balance from the shortfall and their own total. Hiding the shortfall would make the error much less useful, so this is accepted unless the owner disagrees.

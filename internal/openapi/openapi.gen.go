@@ -5,137 +5,22 @@ package openapi
 
 import (
 	"bytes"
+	"compress/flate"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
+	"net/url"
+	"path"
+	"strings"
 	"time"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
-
-// Defines values for ApprovalTaskState.
-const (
-	ApprovalTaskStateAPPROVED  ApprovalTaskState = "APPROVED"
-	ApprovalTaskStateCANCELLED ApprovalTaskState = "CANCELLED"
-	ApprovalTaskStatePENDING   ApprovalTaskState = "PENDING"
-	ApprovalTaskStateREJECTED  ApprovalTaskState = "REJECTED"
-)
-
-// Valid indicates whether the value is a known member of the ApprovalTaskState enum.
-func (e ApprovalTaskState) Valid() bool {
-	switch e {
-	case ApprovalTaskStateAPPROVED:
-		return true
-	case ApprovalTaskStateCANCELLED:
-		return true
-	case ApprovalTaskStatePENDING:
-		return true
-	case ApprovalTaskStateREJECTED:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BudgetAdjustmentState.
-const (
-	BudgetAdjustmentStateAPPROVED BudgetAdjustmentState = "APPROVED"
-	BudgetAdjustmentStatePENDING  BudgetAdjustmentState = "PENDING"
-	BudgetAdjustmentStateREJECTED BudgetAdjustmentState = "REJECTED"
-)
-
-// Valid indicates whether the value is a known member of the BudgetAdjustmentState enum.
-func (e BudgetAdjustmentState) Valid() bool {
-	switch e {
-	case BudgetAdjustmentStateAPPROVED:
-		return true
-	case BudgetAdjustmentStatePENDING:
-		return true
-	case BudgetAdjustmentStateREJECTED:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BudgetMovementMovementType.
-const (
-	ALLOCATE           BudgetMovementMovementType = "ALLOCATE"
-	COMMIT             BudgetMovementMovementType = "COMMIT"
-	RECOGNIZE          BudgetMovementMovementType = "RECOGNIZE"
-	RELEASECOMMITMENT  BudgetMovementMovementType = "RELEASE_COMMITMENT"
-	RELEASERESERVATION BudgetMovementMovementType = "RELEASE_RESERVATION"
-	RESERVE            BudgetMovementMovementType = "RESERVE"
-)
-
-// Valid indicates whether the value is a known member of the BudgetMovementMovementType enum.
-func (e BudgetMovementMovementType) Valid() bool {
-	switch e {
-	case ALLOCATE:
-		return true
-	case COMMIT:
-		return true
-	case RECOGNIZE:
-		return true
-	case RELEASECOMMITMENT:
-		return true
-	case RELEASERESERVATION:
-		return true
-	case RESERVE:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for BudgetMovementSourceType.
-const (
-	BudgetMovementSourceTypeADJUSTMENT     BudgetMovementSourceType = "ADJUSTMENT"
-	BudgetMovementSourceTypeINVOICE        BudgetMovementSourceType = "INVOICE"
-	BudgetMovementSourceTypePURCHASEORDER  BudgetMovementSourceType = "PURCHASE_ORDER"
-	BudgetMovementSourceTypeQUOTESELECTION BudgetMovementSourceType = "QUOTE_SELECTION"
-	BudgetMovementSourceTypeREQUISITION    BudgetMovementSourceType = "REQUISITION"
-	BudgetMovementSourceTypeSHORTCLOSE     BudgetMovementSourceType = "SHORT_CLOSE"
-)
-
-// Valid indicates whether the value is a known member of the BudgetMovementSourceType enum.
-func (e BudgetMovementSourceType) Valid() bool {
-	switch e {
-	case BudgetMovementSourceTypeADJUSTMENT:
-		return true
-	case BudgetMovementSourceTypeINVOICE:
-		return true
-	case BudgetMovementSourceTypePURCHASEORDER:
-		return true
-	case BudgetMovementSourceTypeQUOTESELECTION:
-		return true
-	case BudgetMovementSourceTypeREQUISITION:
-		return true
-	case BudgetMovementSourceTypeSHORTCLOSE:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for Currency.
-const (
-	AED Currency = "AED"
-)
-
-// Valid indicates whether the value is a known member of the Currency enum.
-func (e Currency) Valid() bool {
-	switch e {
-	case AED:
-		return true
-	default:
-		return false
-	}
-}
 
 // Defines values for MemberStatus.
 const (
@@ -167,36 +52,6 @@ func (e ProjectStatus) Valid() bool {
 	case ProjectStatusACTIVE:
 		return true
 	case ProjectStatusARCHIVED:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for RequisitionState.
-const (
-	RequisitionStateAPPROVED  RequisitionState = "APPROVED"
-	RequisitionStateCANCELLED RequisitionState = "CANCELLED"
-	RequisitionStateDRAFT     RequisitionState = "DRAFT"
-	RequisitionStateINREVIEW  RequisitionState = "IN_REVIEW"
-	RequisitionStateORDERED   RequisitionState = "ORDERED"
-	RequisitionStateREJECTED  RequisitionState = "REJECTED"
-)
-
-// Valid indicates whether the value is a known member of the RequisitionState enum.
-func (e RequisitionState) Valid() bool {
-	switch e {
-	case RequisitionStateAPPROVED:
-		return true
-	case RequisitionStateCANCELLED:
-		return true
-	case RequisitionStateDRAFT:
-		return true
-	case RequisitionStateINREVIEW:
-		return true
-	case RequisitionStateORDERED:
-		return true
-	case RequisitionStateREJECTED:
 		return true
 	default:
 		return false
@@ -239,58 +94,6 @@ func (e RoleKey) Valid() bool {
 	}
 }
 
-// Defines values for SubjectType.
-const (
-	SubjectTypePURCHASEORDER SubjectType = "PURCHASE_ORDER"
-	SubjectTypeREQUISITION   SubjectType = "REQUISITION"
-)
-
-// Valid indicates whether the value is a known member of the SubjectType enum.
-func (e SubjectType) Valid() bool {
-	switch e {
-	case SubjectTypePURCHASEORDER:
-		return true
-	case SubjectTypeREQUISITION:
-		return true
-	default:
-		return false
-	}
-}
-
-// ApprovalTask defines model for ApprovalTask.
-type ApprovalTask struct {
-	Candidates *[]UserRef `json:"candidates,omitempty"`
-	CreatedAt  time.Time  `json:"created_at"`
-	DecidedAt  *time.Time `json:"decided_at,omitempty"`
-	DecidedBy  *UserRef   `json:"decided_by,omitempty"`
-
-	// GrossMinor Fils
-	//
-	// Example: 5000
-	GrossMinor    *Money             `json:"gross_minor,omitempty"`
-	Id            openapi_types.UUID `json:"id"`
-	Reason        *string            `json:"reason,omitempty"`
-	State         ApprovalTaskState  `json:"state"`
-	StepName      string             `json:"step_name"`
-	SubjectId     openapi_types.UUID `json:"subject_id"`
-	SubjectNumber *string            `json:"subject_number,omitempty"`
-	SubjectType   SubjectType        `json:"subject_type"`
-}
-
-// ApprovalTaskListResponse defines model for ApprovalTaskListResponse.
-type ApprovalTaskListResponse struct {
-	Data []ApprovalTask `json:"data"`
-	Meta PageMeta       `json:"meta"`
-}
-
-// ApprovalTaskResponse defines model for ApprovalTaskResponse.
-type ApprovalTaskResponse struct {
-	Data ApprovalTask `json:"data"`
-}
-
-// ApprovalTaskState defines model for ApprovalTaskState.
-type ApprovalTaskState string
-
 // AuditLog defines model for AuditLog.
 type AuditLog struct {
 	// Action Example: requisition.submit
@@ -309,124 +112,6 @@ type AuditLog struct {
 type AuditLogListResponse struct {
 	Data []AuditLog `json:"data"`
 	Meta PageMeta   `json:"meta"`
-}
-
-// Budget defines model for Budget.
-type Budget struct {
-	// AllocatedMinor Fils
-	//
-	// Example: 5000
-	AllocatedMinor Money `json:"allocated_minor"`
-
-	// AvailableMinor Fils
-	//
-	// Example: 5000
-	AvailableMinor Money `json:"available_minor"`
-
-	// CommittedMinor Fils
-	//
-	// Example: 5000
-	CommittedMinor Money              `json:"committed_minor"`
-	CostCategoryId openapi_types.UUID `json:"cost_category_id"`
-	Currency       Currency           `json:"currency"`
-	Id             openapi_types.UUID `json:"id"`
-	ProjectId      openapi_types.UUID `json:"project_id"`
-
-	// ReservedMinor Fils
-	//
-	// Example: 5000
-	ReservedMinor Money `json:"reserved_minor"`
-
-	// SpentMinor Fils
-	//
-	// Example: 5000
-	SpentMinor Money `json:"spent_minor"`
-}
-
-// BudgetAdjustment defines model for BudgetAdjustment.
-type BudgetAdjustment struct {
-	// AmountMinor Fils
-	AmountMinor    SignedMoney           `json:"amount_minor"`
-	BudgetId       openapi_types.UUID    `json:"budget_id"`
-	CreatedAt      time.Time             `json:"created_at"`
-	DecidedBy      *UserRef              `json:"decided_by,omitempty"`
-	DecisionReason *string               `json:"decision_reason,omitempty"`
-	Id             openapi_types.UUID    `json:"id"`
-	ProposedBy     UserRef               `json:"proposed_by"`
-	Reason         string                `json:"reason"`
-	State          BudgetAdjustmentState `json:"state"`
-}
-
-// BudgetAdjustmentState defines model for BudgetAdjustment.State.
-type BudgetAdjustmentState string
-
-// BudgetAdjustmentCreate defines model for BudgetAdjustmentCreate.
-type BudgetAdjustmentCreate struct {
-	// AmountMinor Fils
-	AmountMinor SignedMoney `json:"amount_minor"`
-	Reason      string      `json:"reason"`
-}
-
-// BudgetAdjustmentListResponse defines model for BudgetAdjustmentListResponse.
-type BudgetAdjustmentListResponse struct {
-	Data []BudgetAdjustment `json:"data"`
-	Meta PageMeta           `json:"meta"`
-}
-
-// BudgetAdjustmentResponse defines model for BudgetAdjustmentResponse.
-type BudgetAdjustmentResponse struct {
-	Data BudgetAdjustment `json:"data"`
-}
-
-// BudgetCreate defines model for BudgetCreate.
-type BudgetCreate struct {
-	CostCategoryId openapi_types.UUID `json:"cost_category_id"`
-	ProjectId      openapi_types.UUID `json:"project_id"`
-}
-
-// BudgetListResponse defines model for BudgetListResponse.
-type BudgetListResponse struct {
-	Data []Budget `json:"data"`
-	Meta PageMeta `json:"meta"`
-}
-
-// BudgetMovement defines model for BudgetMovement.
-type BudgetMovement struct {
-	Actor UserRef `json:"actor"`
-
-	// AllocatedDelta Fils
-	AllocatedDelta SignedMoney `json:"allocated_delta"`
-
-	// CommittedDelta Fils
-	CommittedDelta SignedMoney                `json:"committed_delta"`
-	CreatedAt      time.Time                  `json:"created_at"`
-	Id             openapi_types.UUID         `json:"id"`
-	MovementType   BudgetMovementMovementType `json:"movement_type"`
-
-	// ReservedDelta Fils
-	ReservedDelta SignedMoney              `json:"reserved_delta"`
-	SourceId      openapi_types.UUID       `json:"source_id"`
-	SourceType    BudgetMovementSourceType `json:"source_type"`
-
-	// SpentDelta Fils
-	SpentDelta SignedMoney `json:"spent_delta"`
-}
-
-// BudgetMovementMovementType defines model for BudgetMovement.MovementType.
-type BudgetMovementMovementType string
-
-// BudgetMovementSourceType defines model for BudgetMovement.SourceType.
-type BudgetMovementSourceType string
-
-// BudgetMovementListResponse defines model for BudgetMovementListResponse.
-type BudgetMovementListResponse struct {
-	Data []BudgetMovement `json:"data"`
-	Meta PageMeta         `json:"meta"`
-}
-
-// BudgetResponse defines model for BudgetResponse.
-type BudgetResponse struct {
-	Data Budget `json:"data"`
 }
 
 // CostCategory defines model for CostCategory.
@@ -450,9 +135,6 @@ type CostCategoryListResponse struct {
 type CostCategoryResponse struct {
 	Data CostCategory `json:"data"`
 }
-
-// Currency defines model for Currency.
-type Currency string
 
 // Invitation defines model for Invitation.
 type Invitation struct {
@@ -607,175 +289,6 @@ type ProjectResponse struct {
 	Data Project `json:"data"`
 }
 
-// Quantity Example: 100.000
-type Quantity = string
-
-// ReasonOptional defines model for ReasonOptional.
-type ReasonOptional struct {
-	Reason *string `json:"reason,omitempty"`
-}
-
-// ReasonRequired defines model for ReasonRequired.
-type ReasonRequired struct {
-	Reason string `json:"reason"`
-}
-
-// Requisition defines model for Requisition.
-type Requisition struct {
-	Approvals      []ApprovalTask     `json:"approvals"`
-	CostCategoryId openapi_types.UUID `json:"cost_category_id"`
-	CreatedAt      time.Time          `json:"created_at"`
-	Currency       Currency           `json:"currency"`
-
-	// GrossMinor Fils
-	//
-	// Example: 5000
-	GrossMinor    Money              `json:"gross_minor"`
-	Id            openapi_types.UUID `json:"id"`
-	Justification string             `json:"justification"`
-	Lines         []RequisitionLine  `json:"lines"`
-
-	// NetMinor Fils
-	//
-	// Example: 5000
-	NetMinor Money `json:"net_minor"`
-
-	// Number Present once submitted
-	//
-	// Example: PR-2027-000042
-	Number       *string             `json:"number,omitempty"`
-	ProjectId    openapi_types.UUID  `json:"project_id"`
-	Requester    UserRef             `json:"requester"`
-	RequiredDate openapi_types.Date  `json:"required_date"`
-	SiteId       *openapi_types.UUID `json:"site_id,omitempty"`
-	State        RequisitionState    `json:"state"`
-	SubmittedAt  *time.Time          `json:"submitted_at,omitempty"`
-
-	// TaxMinor Fils
-	//
-	// Example: 5000
-	TaxMinor Money `json:"tax_minor"`
-	Version  int   `json:"version"`
-}
-
-// RequisitionInput defines model for RequisitionInput.
-type RequisitionInput struct {
-	CostCategoryId openapi_types.UUID     `json:"cost_category_id"`
-	Currency       *Currency              `json:"currency,omitempty"`
-	Justification  string                 `json:"justification"`
-	Lines          []RequisitionLineInput `json:"lines"`
-	ProjectId      openapi_types.UUID     `json:"project_id"`
-	RequiredDate   openapi_types.Date     `json:"required_date"`
-	SiteId         *openapi_types.UUID    `json:"site_id,omitempty"`
-}
-
-// RequisitionLine defines model for RequisitionLine.
-type RequisitionLine struct {
-	// Description Example: Electrical cable
-	Description string `json:"description"`
-
-	// GrossMinor Fils
-	//
-	// Example: 5000
-	GrossMinor Money              `json:"gross_minor"`
-	Id         openapi_types.UUID `json:"id"`
-
-	// NetMinor Fils
-	//
-	// Example: 5000
-	NetMinor Money `json:"net_minor"`
-	Position int   `json:"position"`
-
-	// Quantity Example: 100.000
-	Quantity Quantity `json:"quantity"`
-
-	// TaxMinor Fils
-	//
-	// Example: 5000
-	TaxMinor Money `json:"tax_minor"`
-
-	// TaxRateBps Basis points; 500 is 5%
-	//
-	// Example: 500
-	TaxRateBps int `json:"tax_rate_bps"`
-
-	// Unit Example: m
-	Unit string `json:"unit"`
-
-	// UnitPriceMinor Example: 5000
-	UnitPriceMinor int64 `json:"unit_price_minor"`
-}
-
-// RequisitionLineInput defines model for RequisitionLineInput.
-type RequisitionLineInput struct {
-	// Description Example: Electrical cable
-	Description string `json:"description"`
-
-	// Quantity Example: 100.000
-	Quantity Quantity `json:"quantity"`
-
-	// TaxRateBps Basis points; 500 is 5%
-	//
-	// Example: 500
-	TaxRateBps int `json:"tax_rate_bps"`
-
-	// Unit Example: m
-	Unit string `json:"unit"`
-
-	// UnitPriceMinor Example: 5000
-	UnitPriceMinor int64 `json:"unit_price_minor"`
-}
-
-// RequisitionListResponse defines model for RequisitionListResponse.
-type RequisitionListResponse struct {
-	Data []RequisitionSummary `json:"data"`
-	Meta PageMeta             `json:"meta"`
-}
-
-// RequisitionPatch defines model for RequisitionPatch.
-type RequisitionPatch struct {
-	CostCategoryId *openapi_types.UUID     `json:"cost_category_id,omitempty"`
-	Justification  *string                 `json:"justification,omitempty"`
-	Lines          *[]RequisitionLineInput `json:"lines,omitempty"`
-	ProjectId      *openapi_types.UUID     `json:"project_id,omitempty"`
-	RequiredDate   *openapi_types.Date     `json:"required_date,omitempty"`
-	SiteId         *openapi_types.UUID     `json:"site_id"`
-	Version        int                     `json:"version"`
-}
-
-// RequisitionResponse defines model for RequisitionResponse.
-type RequisitionResponse struct {
-	Data Requisition `json:"data"`
-}
-
-// RequisitionState defines model for RequisitionState.
-type RequisitionState string
-
-// RequisitionSummary defines model for RequisitionSummary.
-type RequisitionSummary struct {
-	CostCategoryId openapi_types.UUID `json:"cost_category_id"`
-	CreatedAt      time.Time          `json:"created_at"`
-	Currency       Currency           `json:"currency"`
-
-	// GrossMinor Fils
-	//
-	// Example: 5000
-	GrossMinor Money              `json:"gross_minor"`
-	Id         openapi_types.UUID `json:"id"`
-
-	// Number Present once submitted
-	//
-	// Example: PR-2027-000042
-	Number       *string             `json:"number,omitempty"`
-	ProjectId    openapi_types.UUID  `json:"project_id"`
-	Requester    UserRef             `json:"requester"`
-	RequiredDate openapi_types.Date  `json:"required_date"`
-	SiteId       *openapi_types.UUID `json:"site_id,omitempty"`
-	State        RequisitionState    `json:"state"`
-	SubmittedAt  *time.Time          `json:"submitted_at,omitempty"`
-	Version      int                 `json:"version"`
-}
-
 // Role defines model for Role.
 type Role struct {
 	Id  openapi_types.UUID `json:"id"`
@@ -789,9 +302,6 @@ type RoleKey string
 type RoleListResponse struct {
 	Data []Role `json:"data"`
 }
-
-// SignedMoney Fils
-type SignedMoney = int64
 
 // Site defines model for Site.
 type Site struct {
@@ -818,47 +328,10 @@ type SiteResponse struct {
 	Data Site `json:"data"`
 }
 
-// SubjectType defines model for SubjectType.
-type SubjectType string
-
 // UserRef defines model for UserRef.
 type UserRef struct {
 	DisplayName string             `json:"display_name"`
 	Id          openapi_types.UUID `json:"id"`
-}
-
-// VersionRequired defines model for VersionRequired.
-type VersionRequired struct {
-	Version int `json:"version"`
-}
-
-// Workflow defines model for Workflow.
-type Workflow struct {
-	Id          openapi_types.UUID `json:"id"`
-	Steps       []WorkflowStep     `json:"steps"`
-	SubjectType SubjectType        `json:"subject_type"`
-	Version     int                `json:"version"`
-}
-
-// WorkflowListResponse defines model for WorkflowListResponse.
-type WorkflowListResponse struct {
-	Data []Workflow `json:"data"`
-}
-
-// WorkflowResponse defines model for WorkflowResponse.
-type WorkflowResponse struct {
-	Data Workflow `json:"data"`
-}
-
-// WorkflowStep defines model for WorkflowStep.
-type WorkflowStep struct {
-	Name string  `json:"name"`
-	Role RoleKey `json:"role"`
-}
-
-// WorkflowVersionCreate defines model for WorkflowVersionCreate.
-type WorkflowVersionCreate struct {
-	Steps []WorkflowStep `json:"steps"`
 }
 
 // Cursor defines model for Cursor.
@@ -867,39 +340,11 @@ type Cursor = string
 // Id defines model for Id.
 type Id = openapi_types.UUID
 
-// IdempotencyKey defines model for IdempotencyKey.
-type IdempotencyKey = string
-
 // Limit defines model for Limit.
 type Limit = int
 
 // OrganizationId defines model for OrganizationId.
 type OrganizationId = openapi_types.UUID
-
-// ListApprovalTasksParams defines parameters for ListApprovalTasks.
-type ListApprovalTasksParams struct {
-	State           *ApprovalTaskState `form:"state,omitempty" json:"state,omitempty"`
-	Cursor          *Cursor            `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit           *Limit             `form:"limit,omitempty" json:"limit,omitempty"`
-	XOrganizationId OrganizationId     `json:"X-Organization-Id"`
-}
-
-// ApproveTaskParams defines parameters for ApproveTask.
-type ApproveTaskParams struct {
-	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// RefreshTaskCandidatesParams defines parameters for RefreshTaskCandidates.
-type RefreshTaskCandidatesParams struct {
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// RejectTaskParams defines parameters for RejectTask.
-type RejectTaskParams struct {
-	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
 
 // ListAuditLogsParams defines parameters for ListAuditLogs.
 type ListAuditLogsParams struct {
@@ -907,51 +352,6 @@ type ListAuditLogsParams struct {
 	Cursor          *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit           *Limit              `form:"limit,omitempty" json:"limit,omitempty"`
 	XOrganizationId OrganizationId      `json:"X-Organization-Id"`
-}
-
-// ApproveBudgetAdjustmentParams defines parameters for ApproveBudgetAdjustment.
-type ApproveBudgetAdjustmentParams struct {
-	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// RejectBudgetAdjustmentParams defines parameters for RejectBudgetAdjustment.
-type RejectBudgetAdjustmentParams struct {
-	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// ListBudgetsParams defines parameters for ListBudgets.
-type ListBudgetsParams struct {
-	ProjectId       *openapi_types.UUID `form:"project_id,omitempty" json:"project_id,omitempty"`
-	Cursor          *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit           *Limit              `form:"limit,omitempty" json:"limit,omitempty"`
-	XOrganizationId OrganizationId      `json:"X-Organization-Id"`
-}
-
-// CreateBudgetParams defines parameters for CreateBudget.
-type CreateBudgetParams struct {
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// ListBudgetAdjustmentsParams defines parameters for ListBudgetAdjustments.
-type ListBudgetAdjustmentsParams struct {
-	Cursor          *Cursor        `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit           *Limit         `form:"limit,omitempty" json:"limit,omitempty"`
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// ProposeBudgetAdjustmentParams defines parameters for ProposeBudgetAdjustment.
-type ProposeBudgetAdjustmentParams struct {
-	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// ListBudgetMovementsParams defines parameters for ListBudgetMovements.
-type ListBudgetMovementsParams struct {
-	Cursor          *Cursor        `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit           *Limit         `form:"limit,omitempty" json:"limit,omitempty"`
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
 
 // ListCostCategoriesParams defines parameters for ListCostCategories.
@@ -1003,42 +403,6 @@ type SetProjectMembersParams struct {
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
 
-// ListRequisitionsParams defines parameters for ListRequisitions.
-type ListRequisitionsParams struct {
-	State           *RequisitionState   `form:"state,omitempty" json:"state,omitempty"`
-	ProjectId       *openapi_types.UUID `form:"project_id,omitempty" json:"project_id,omitempty"`
-	Cursor          *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit           *Limit              `form:"limit,omitempty" json:"limit,omitempty"`
-	XOrganizationId OrganizationId      `json:"X-Organization-Id"`
-}
-
-// CreateRequisitionParams defines parameters for CreateRequisition.
-type CreateRequisitionParams struct {
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// GetRequisitionParams defines parameters for GetRequisition.
-type GetRequisitionParams struct {
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// UpdateRequisitionParams defines parameters for UpdateRequisition.
-type UpdateRequisitionParams struct {
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// CancelRequisitionParams defines parameters for CancelRequisition.
-type CancelRequisitionParams struct {
-	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// SubmitRequisitionParams defines parameters for SubmitRequisition.
-type SubmitRequisitionParams struct {
-	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
 // ListRolesParams defines parameters for ListRoles.
 type ListRolesParams struct {
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
@@ -1054,31 +418,6 @@ type ListSitesParams struct {
 type CreateSiteParams struct {
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
-
-// ListWorkflowsParams defines parameters for ListWorkflows.
-type ListWorkflowsParams struct {
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// PublishWorkflowVersionParams defines parameters for PublishWorkflowVersion.
-type PublishWorkflowVersionParams struct {
-	XOrganizationId OrganizationId `json:"X-Organization-Id"`
-}
-
-// ApproveTaskJSONRequestBody defines body for ApproveTask for application/json ContentType.
-type ApproveTaskJSONRequestBody = ReasonOptional
-
-// RejectTaskJSONRequestBody defines body for RejectTask for application/json ContentType.
-type RejectTaskJSONRequestBody = ReasonRequired
-
-// RejectBudgetAdjustmentJSONRequestBody defines body for RejectBudgetAdjustment for application/json ContentType.
-type RejectBudgetAdjustmentJSONRequestBody = ReasonRequired
-
-// CreateBudgetJSONRequestBody defines body for CreateBudget for application/json ContentType.
-type CreateBudgetJSONRequestBody = BudgetCreate
-
-// ProposeBudgetAdjustmentJSONRequestBody defines body for ProposeBudgetAdjustment for application/json ContentType.
-type ProposeBudgetAdjustmentJSONRequestBody = BudgetAdjustmentCreate
 
 // CreateCostCategoryJSONRequestBody defines body for CreateCostCategory for application/json ContentType.
 type CreateCostCategoryJSONRequestBody = CostCategoryCreate
@@ -1101,62 +440,14 @@ type CreateProjectJSONRequestBody = ProjectCreate
 // SetProjectMembersJSONRequestBody defines body for SetProjectMembers for application/json ContentType.
 type SetProjectMembersJSONRequestBody = ProjectMembersUpdate
 
-// CreateRequisitionJSONRequestBody defines body for CreateRequisition for application/json ContentType.
-type CreateRequisitionJSONRequestBody = RequisitionInput
-
-// UpdateRequisitionJSONRequestBody defines body for UpdateRequisition for application/json ContentType.
-type UpdateRequisitionJSONRequestBody = RequisitionPatch
-
-// CancelRequisitionJSONRequestBody defines body for CancelRequisition for application/json ContentType.
-type CancelRequisitionJSONRequestBody = ReasonRequired
-
-// SubmitRequisitionJSONRequestBody defines body for SubmitRequisition for application/json ContentType.
-type SubmitRequisitionJSONRequestBody = VersionRequired
-
 // CreateSiteJSONRequestBody defines body for CreateSite for application/json ContentType.
 type CreateSiteJSONRequestBody = SiteCreate
 
-// PublishWorkflowVersionJSONRequestBody defines body for PublishWorkflowVersion for application/json ContentType.
-type PublishWorkflowVersionJSONRequestBody = WorkflowVersionCreate
-
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// ListApprovalTasks The caller's approval inbox
-	// (GET /approval-tasks)
-	ListApprovalTasks(w http.ResponseWriter, r *http.Request, params ListApprovalTasksParams)
-	// ApproveTask Approve a task
-	// (POST /approval-tasks/{id}/approve)
-	ApproveTask(w http.ResponseWriter, r *http.Request, id Id, params ApproveTaskParams)
-	// RefreshTaskCandidates Rebuild the eligible approvers of a pending task (tenant admin)
-	// (POST /approval-tasks/{id}/refresh-candidates)
-	RefreshTaskCandidates(w http.ResponseWriter, r *http.Request, id Id, params RefreshTaskCandidatesParams)
-	// RejectTask Reject a task and release the reservation
-	// (POST /approval-tasks/{id}/reject)
-	RejectTask(w http.ResponseWriter, r *http.Request, id Id, params RejectTaskParams)
 	// ListAuditLogs List audit entries
 	// (GET /audit-logs)
 	ListAuditLogs(w http.ResponseWriter, r *http.Request, params ListAuditLogsParams)
-	// ApproveBudgetAdjustment Approve an adjustment proposed by someone else
-	// (POST /budget-adjustments/{id}/approve)
-	ApproveBudgetAdjustment(w http.ResponseWriter, r *http.Request, id Id, params ApproveBudgetAdjustmentParams)
-	// RejectBudgetAdjustment Reject an adjustment
-	// (POST /budget-adjustments/{id}/reject)
-	RejectBudgetAdjustment(w http.ResponseWriter, r *http.Request, id Id, params RejectBudgetAdjustmentParams)
-	// ListBudgets List budgets with balances
-	// (GET /budgets)
-	ListBudgets(w http.ResponseWriter, r *http.Request, params ListBudgetsParams)
-	// CreateBudget Create an empty budget
-	// (POST /budgets)
-	CreateBudget(w http.ResponseWriter, r *http.Request, params CreateBudgetParams)
-	// ListBudgetAdjustments List a budget's adjustments
-	// (GET /budgets/{id}/adjustments)
-	ListBudgetAdjustments(w http.ResponseWriter, r *http.Request, id Id, params ListBudgetAdjustmentsParams)
-	// ProposeBudgetAdjustment Propose an increase or decrease
-	// (POST /budgets/{id}/adjustments)
-	ProposeBudgetAdjustment(w http.ResponseWriter, r *http.Request, id Id, params ProposeBudgetAdjustmentParams)
-	// ListBudgetMovements List a budget's ledger entries
-	// (GET /budgets/{id}/movements)
-	ListBudgetMovements(w http.ResponseWriter, r *http.Request, id Id, params ListBudgetMovementsParams)
 	// ListCostCategories List cost categories
 	// (GET /cost-categories)
 	ListCostCategories(w http.ResponseWriter, r *http.Request, params ListCostCategoriesParams)
@@ -1193,24 +484,6 @@ type ServerInterface interface {
 	// SetProjectMembers Replace the members assigned to a project
 	// (PUT /projects/{id}/members)
 	SetProjectMembers(w http.ResponseWriter, r *http.Request, id Id, params SetProjectMembersParams)
-	// ListRequisitions List visible requisitions
-	// (GET /requisitions)
-	ListRequisitions(w http.ResponseWriter, r *http.Request, params ListRequisitionsParams)
-	// CreateRequisition Save a draft
-	// (POST /requisitions)
-	CreateRequisition(w http.ResponseWriter, r *http.Request, params CreateRequisitionParams)
-	// GetRequisition Get a requisition with lines and approvals
-	// (GET /requisitions/{id})
-	GetRequisition(w http.ResponseWriter, r *http.Request, id Id, params GetRequisitionParams)
-	// UpdateRequisition Edit a draft
-	// (PATCH /requisitions/{id})
-	UpdateRequisition(w http.ResponseWriter, r *http.Request, id Id, params UpdateRequisitionParams)
-	// CancelRequisition Cancel and release any reservation
-	// (POST /requisitions/{id}/cancel)
-	CancelRequisition(w http.ResponseWriter, r *http.Request, id Id, params CancelRequisitionParams)
-	// SubmitRequisition Reserve budget and start approval
-	// (POST /requisitions/{id}/submit)
-	SubmitRequisition(w http.ResponseWriter, r *http.Request, id Id, params SubmitRequisitionParams)
 	// ListRoles List the fixed roles
 	// (GET /roles)
 	ListRoles(w http.ResponseWriter, r *http.Request, params ListRolesParams)
@@ -1220,86 +493,14 @@ type ServerInterface interface {
 	// CreateSite Add a site to a project
 	// (POST /sites)
 	CreateSite(w http.ResponseWriter, r *http.Request, params CreateSiteParams)
-	// ListWorkflows Current published policy for each document type
-	// (GET /workflows)
-	ListWorkflows(w http.ResponseWriter, r *http.Request, params ListWorkflowsParams)
-	// PublishWorkflowVersion Publish a new policy version
-	// (POST /workflows/{id}/versions)
-	PublishWorkflowVersion(w http.ResponseWriter, r *http.Request, id Id, params PublishWorkflowVersionParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
 
-// ListApprovalTasks The caller's approval inbox
-// (GET /approval-tasks)
-func (_ Unimplemented) ListApprovalTasks(w http.ResponseWriter, r *http.Request, params ListApprovalTasksParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// ApproveTask Approve a task
-// (POST /approval-tasks/{id}/approve)
-func (_ Unimplemented) ApproveTask(w http.ResponseWriter, r *http.Request, id Id, params ApproveTaskParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// RefreshTaskCandidates Rebuild the eligible approvers of a pending task (tenant admin)
-// (POST /approval-tasks/{id}/refresh-candidates)
-func (_ Unimplemented) RefreshTaskCandidates(w http.ResponseWriter, r *http.Request, id Id, params RefreshTaskCandidatesParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// RejectTask Reject a task and release the reservation
-// (POST /approval-tasks/{id}/reject)
-func (_ Unimplemented) RejectTask(w http.ResponseWriter, r *http.Request, id Id, params RejectTaskParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // ListAuditLogs List audit entries
 // (GET /audit-logs)
 func (_ Unimplemented) ListAuditLogs(w http.ResponseWriter, r *http.Request, params ListAuditLogsParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// ApproveBudgetAdjustment Approve an adjustment proposed by someone else
-// (POST /budget-adjustments/{id}/approve)
-func (_ Unimplemented) ApproveBudgetAdjustment(w http.ResponseWriter, r *http.Request, id Id, params ApproveBudgetAdjustmentParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// RejectBudgetAdjustment Reject an adjustment
-// (POST /budget-adjustments/{id}/reject)
-func (_ Unimplemented) RejectBudgetAdjustment(w http.ResponseWriter, r *http.Request, id Id, params RejectBudgetAdjustmentParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// ListBudgets List budgets with balances
-// (GET /budgets)
-func (_ Unimplemented) ListBudgets(w http.ResponseWriter, r *http.Request, params ListBudgetsParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// CreateBudget Create an empty budget
-// (POST /budgets)
-func (_ Unimplemented) CreateBudget(w http.ResponseWriter, r *http.Request, params CreateBudgetParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// ListBudgetAdjustments List a budget's adjustments
-// (GET /budgets/{id}/adjustments)
-func (_ Unimplemented) ListBudgetAdjustments(w http.ResponseWriter, r *http.Request, id Id, params ListBudgetAdjustmentsParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// ProposeBudgetAdjustment Propose an increase or decrease
-// (POST /budgets/{id}/adjustments)
-func (_ Unimplemented) ProposeBudgetAdjustment(w http.ResponseWriter, r *http.Request, id Id, params ProposeBudgetAdjustmentParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// ListBudgetMovements List a budget's ledger entries
-// (GET /budgets/{id}/movements)
-func (_ Unimplemented) ListBudgetMovements(w http.ResponseWriter, r *http.Request, id Id, params ListBudgetMovementsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1375,42 +576,6 @@ func (_ Unimplemented) SetProjectMembers(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListRequisitions List visible requisitions
-// (GET /requisitions)
-func (_ Unimplemented) ListRequisitions(w http.ResponseWriter, r *http.Request, params ListRequisitionsParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// CreateRequisition Save a draft
-// (POST /requisitions)
-func (_ Unimplemented) CreateRequisition(w http.ResponseWriter, r *http.Request, params CreateRequisitionParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// GetRequisition Get a requisition with lines and approvals
-// (GET /requisitions/{id})
-func (_ Unimplemented) GetRequisition(w http.ResponseWriter, r *http.Request, id Id, params GetRequisitionParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// UpdateRequisition Edit a draft
-// (PATCH /requisitions/{id})
-func (_ Unimplemented) UpdateRequisition(w http.ResponseWriter, r *http.Request, id Id, params UpdateRequisitionParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// CancelRequisition Cancel and release any reservation
-// (POST /requisitions/{id}/cancel)
-func (_ Unimplemented) CancelRequisition(w http.ResponseWriter, r *http.Request, id Id, params CancelRequisitionParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// SubmitRequisition Reserve budget and start approval
-// (POST /requisitions/{id}/submit)
-func (_ Unimplemented) SubmitRequisition(w http.ResponseWriter, r *http.Request, id Id, params SubmitRequisitionParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // ListRoles List the fixed roles
 // (GET /roles)
 func (_ Unimplemented) ListRoles(w http.ResponseWriter, r *http.Request, params ListRolesParams) {
@@ -1429,18 +594,6 @@ func (_ Unimplemented) CreateSite(w http.ResponseWriter, r *http.Request, params
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListWorkflows Current published policy for each document type
-// (GET /workflows)
-func (_ Unimplemented) ListWorkflows(w http.ResponseWriter, r *http.Request, params ListWorkflowsParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// PublishWorkflowVersion Publish a new policy version
-// (POST /workflows/{id}/versions)
-func (_ Unimplemented) PublishWorkflowVersion(w http.ResponseWriter, r *http.Request, id Id, params PublishWorkflowVersionParams) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
 	Handler            ServerInterface
@@ -1449,298 +602,6 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
-
-// ListApprovalTasks operation middleware
-func (siw *ServerInterfaceWrapper) ListApprovalTasks(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListApprovalTasksParams
-
-	// ------------- Optional query parameter "state" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	headers := r.Header
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListApprovalTasks(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ApproveTask operation middleware
-func (siw *ServerInterfaceWrapper) ApproveTask(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ApproveTaskParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = IdempotencyKey
-
-	} else {
-		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
-		return
-	}
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ApproveTask(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RefreshTaskCandidates operation middleware
-func (siw *ServerInterfaceWrapper) RefreshTaskCandidates(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params RefreshTaskCandidatesParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RefreshTaskCandidates(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RejectTask operation middleware
-func (siw *ServerInterfaceWrapper) RejectTask(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params RejectTaskParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = IdempotencyKey
-
-	} else {
-		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
-		return
-	}
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RejectTask(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
 
 // ListAuditLogs operation middleware
 func (siw *ServerInterfaceWrapper) ListAuditLogs(w http.ResponseWriter, r *http.Request) {
@@ -1817,526 +678,6 @@ func (siw *ServerInterfaceWrapper) ListAuditLogs(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAuditLogs(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ApproveBudgetAdjustment operation middleware
-func (siw *ServerInterfaceWrapper) ApproveBudgetAdjustment(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ApproveBudgetAdjustmentParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = IdempotencyKey
-
-	} else {
-		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
-		return
-	}
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ApproveBudgetAdjustment(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RejectBudgetAdjustment operation middleware
-func (siw *ServerInterfaceWrapper) RejectBudgetAdjustment(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params RejectBudgetAdjustmentParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = IdempotencyKey
-
-	} else {
-		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
-		return
-	}
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RejectBudgetAdjustment(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListBudgets operation middleware
-func (siw *ServerInterfaceWrapper) ListBudgets(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListBudgetsParams
-
-	// ------------- Optional query parameter "project_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	headers := r.Header
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListBudgets(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateBudget operation middleware
-func (siw *ServerInterfaceWrapper) CreateBudget(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateBudgetParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateBudget(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListBudgetAdjustments operation middleware
-func (siw *ServerInterfaceWrapper) ListBudgetAdjustments(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListBudgetAdjustmentsParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	headers := r.Header
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListBudgetAdjustments(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ProposeBudgetAdjustment operation middleware
-func (siw *ServerInterfaceWrapper) ProposeBudgetAdjustment(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ProposeBudgetAdjustmentParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = IdempotencyKey
-
-	} else {
-		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
-		return
-	}
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ProposeBudgetAdjustment(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListBudgetMovements operation middleware
-func (siw *ServerInterfaceWrapper) ListBudgetMovements(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListBudgetMovementsParams
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	headers := r.Header
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListBudgetMovements(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2872,410 +1213,6 @@ func (siw *ServerInterfaceWrapper) SetProjectMembers(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
-// ListRequisitions operation middleware
-func (siw *ServerInterfaceWrapper) ListRequisitions(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListRequisitionsParams
-
-	// ------------- Optional query parameter "state" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "project_id" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "cursor" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	headers := r.Header
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListRequisitions(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CreateRequisition operation middleware
-func (siw *ServerInterfaceWrapper) CreateRequisition(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateRequisitionParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateRequisition(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetRequisition operation middleware
-func (siw *ServerInterfaceWrapper) GetRequisition(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params GetRequisitionParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetRequisition(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateRequisition operation middleware
-func (siw *ServerInterfaceWrapper) UpdateRequisition(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params UpdateRequisitionParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateRequisition(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// CancelRequisition operation middleware
-func (siw *ServerInterfaceWrapper) CancelRequisition(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CancelRequisitionParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = IdempotencyKey
-
-	} else {
-		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
-		return
-	}
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CancelRequisition(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SubmitRequisition operation middleware
-func (siw *ServerInterfaceWrapper) SubmitRequisition(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params SubmitRequisitionParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = IdempotencyKey
-
-	} else {
-		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
-		return
-	}
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SubmitRequisition(w, r, id, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ListRoles operation middleware
 func (siw *ServerInterfaceWrapper) ListRoles(w http.ResponseWriter, r *http.Request) {
 
@@ -3415,105 +1352,6 @@ func (siw *ServerInterfaceWrapper) CreateSite(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateSite(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListWorkflows operation middleware
-func (siw *ServerInterfaceWrapper) ListWorkflows(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListWorkflowsParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListWorkflows(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// PublishWorkflowVersion operation middleware
-func (siw *ServerInterfaceWrapper) PublishWorkflowVersion(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id Id
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params PublishWorkflowVersionParams
-
-	headers := r.Header
-
-	// ------------- Required header parameter "X-Organization-Id" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
-		var XOrganizationId OrganizationId
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
-			return
-		}
-
-		params.XOrganizationId = XOrganizationId
-
-	} else {
-		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
-		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PublishWorkflowVersion(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3683,63 +1521,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/cost-categories", wrapper.CreateCostCategory)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/budgets", wrapper.ListBudgets)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/budgets", wrapper.CreateBudget)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/budgets/{id}/movements", wrapper.ListBudgetMovements)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/budgets/{id}/adjustments", wrapper.ListBudgetAdjustments)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/budgets/{id}/adjustments", wrapper.ProposeBudgetAdjustment)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/budget-adjustments/{id}/approve", wrapper.ApproveBudgetAdjustment)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/budget-adjustments/{id}/reject", wrapper.RejectBudgetAdjustment)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/requisitions", wrapper.ListRequisitions)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/requisitions", wrapper.CreateRequisition)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/requisitions/{id}", wrapper.GetRequisition)
-	})
-	r.Group(func(r chi.Router) {
-		r.Patch(options.BaseURL+"/requisitions/{id}", wrapper.UpdateRequisition)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/requisitions/{id}/submit", wrapper.SubmitRequisition)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/requisitions/{id}/cancel", wrapper.CancelRequisition)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/workflows", wrapper.ListWorkflows)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/workflows/{id}/versions", wrapper.PublishWorkflowVersion)
-	})
-	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/approval-tasks", wrapper.ListApprovalTasks)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/approval-tasks/{id}/approve", wrapper.ApproveTask)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/approval-tasks/{id}/reject", wrapper.RejectTask)
-	})
-	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/approval-tasks/{id}/refresh-candidates", wrapper.RefreshTaskCandidates)
-	})
-	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit-logs", wrapper.ListAuditLogs)
 	})
 
@@ -3747,167 +1528,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 }
 
 type ProblemApplicationProblemPlusJSONResponse Problem
-
-type ListApprovalTasksRequestObject struct {
-	Params ListApprovalTasksParams
-}
-
-type ListApprovalTasksResponseObject interface {
-	VisitListApprovalTasksResponse(w http.ResponseWriter) error
-}
-
-type ListApprovalTasks200JSONResponse ApprovalTaskListResponse
-
-func (response ListApprovalTasks200JSONResponse) VisitListApprovalTasksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListApprovalTasksdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListApprovalTasksdefaultApplicationProblemPlusJSONResponse) VisitListApprovalTasksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ApproveTaskRequestObject struct {
-	Id     Id `json:"id"`
-	Params ApproveTaskParams
-	Body   *ApproveTaskJSONRequestBody
-}
-
-type ApproveTaskResponseObject interface {
-	VisitApproveTaskResponse(w http.ResponseWriter) error
-}
-
-type ApproveTask200JSONResponse ApprovalTaskResponse
-
-func (response ApproveTask200JSONResponse) VisitApproveTaskResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ApproveTaskdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ApproveTaskdefaultApplicationProblemPlusJSONResponse) VisitApproveTaskResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RefreshTaskCandidatesRequestObject struct {
-	Id     Id `json:"id"`
-	Params RefreshTaskCandidatesParams
-}
-
-type RefreshTaskCandidatesResponseObject interface {
-	VisitRefreshTaskCandidatesResponse(w http.ResponseWriter) error
-}
-
-type RefreshTaskCandidates200JSONResponse ApprovalTaskResponse
-
-func (response RefreshTaskCandidates200JSONResponse) VisitRefreshTaskCandidatesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RefreshTaskCandidatesdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response RefreshTaskCandidatesdefaultApplicationProblemPlusJSONResponse) VisitRefreshTaskCandidatesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RejectTaskRequestObject struct {
-	Id     Id `json:"id"`
-	Params RejectTaskParams
-	Body   *RejectTaskJSONRequestBody
-}
-
-type RejectTaskResponseObject interface {
-	VisitRejectTaskResponse(w http.ResponseWriter) error
-}
-
-type RejectTask200JSONResponse ApprovalTaskResponse
-
-func (response RejectTask200JSONResponse) VisitRejectTaskResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RejectTaskdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response RejectTaskdefaultApplicationProblemPlusJSONResponse) VisitRejectTaskResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
 
 type ListAuditLogsRequestObject struct {
 	Params ListAuditLogsParams
@@ -3937,287 +1557,6 @@ type ListAuditLogsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAuditLogsdefaultApplicationProblemPlusJSONResponse) VisitListAuditLogsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ApproveBudgetAdjustmentRequestObject struct {
-	Id     Id `json:"id"`
-	Params ApproveBudgetAdjustmentParams
-}
-
-type ApproveBudgetAdjustmentResponseObject interface {
-	VisitApproveBudgetAdjustmentResponse(w http.ResponseWriter) error
-}
-
-type ApproveBudgetAdjustment200JSONResponse BudgetAdjustmentResponse
-
-func (response ApproveBudgetAdjustment200JSONResponse) VisitApproveBudgetAdjustmentResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ApproveBudgetAdjustmentdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ApproveBudgetAdjustmentdefaultApplicationProblemPlusJSONResponse) VisitApproveBudgetAdjustmentResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RejectBudgetAdjustmentRequestObject struct {
-	Id     Id `json:"id"`
-	Params RejectBudgetAdjustmentParams
-	Body   *RejectBudgetAdjustmentJSONRequestBody
-}
-
-type RejectBudgetAdjustmentResponseObject interface {
-	VisitRejectBudgetAdjustmentResponse(w http.ResponseWriter) error
-}
-
-type RejectBudgetAdjustment200JSONResponse BudgetAdjustmentResponse
-
-func (response RejectBudgetAdjustment200JSONResponse) VisitRejectBudgetAdjustmentResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RejectBudgetAdjustmentdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response RejectBudgetAdjustmentdefaultApplicationProblemPlusJSONResponse) VisitRejectBudgetAdjustmentResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListBudgetsRequestObject struct {
-	Params ListBudgetsParams
-}
-
-type ListBudgetsResponseObject interface {
-	VisitListBudgetsResponse(w http.ResponseWriter) error
-}
-
-type ListBudgets200JSONResponse BudgetListResponse
-
-func (response ListBudgets200JSONResponse) VisitListBudgetsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListBudgetsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListBudgetsdefaultApplicationProblemPlusJSONResponse) VisitListBudgetsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateBudgetRequestObject struct {
-	Params CreateBudgetParams
-	Body   *CreateBudgetJSONRequestBody
-}
-
-type CreateBudgetResponseObject interface {
-	VisitCreateBudgetResponse(w http.ResponseWriter) error
-}
-
-type CreateBudget201JSONResponse BudgetResponse
-
-func (response CreateBudget201JSONResponse) VisitCreateBudgetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateBudgetdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateBudgetdefaultApplicationProblemPlusJSONResponse) VisitCreateBudgetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListBudgetAdjustmentsRequestObject struct {
-	Id     Id `json:"id"`
-	Params ListBudgetAdjustmentsParams
-}
-
-type ListBudgetAdjustmentsResponseObject interface {
-	VisitListBudgetAdjustmentsResponse(w http.ResponseWriter) error
-}
-
-type ListBudgetAdjustments200JSONResponse BudgetAdjustmentListResponse
-
-func (response ListBudgetAdjustments200JSONResponse) VisitListBudgetAdjustmentsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListBudgetAdjustmentsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListBudgetAdjustmentsdefaultApplicationProblemPlusJSONResponse) VisitListBudgetAdjustmentsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ProposeBudgetAdjustmentRequestObject struct {
-	Id     Id `json:"id"`
-	Params ProposeBudgetAdjustmentParams
-	Body   *ProposeBudgetAdjustmentJSONRequestBody
-}
-
-type ProposeBudgetAdjustmentResponseObject interface {
-	VisitProposeBudgetAdjustmentResponse(w http.ResponseWriter) error
-}
-
-type ProposeBudgetAdjustment201JSONResponse BudgetAdjustmentResponse
-
-func (response ProposeBudgetAdjustment201JSONResponse) VisitProposeBudgetAdjustmentResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ProposeBudgetAdjustmentdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ProposeBudgetAdjustmentdefaultApplicationProblemPlusJSONResponse) VisitProposeBudgetAdjustmentResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListBudgetMovementsRequestObject struct {
-	Id     Id `json:"id"`
-	Params ListBudgetMovementsParams
-}
-
-type ListBudgetMovementsResponseObject interface {
-	VisitListBudgetMovementsResponse(w http.ResponseWriter) error
-}
-
-type ListBudgetMovements200JSONResponse BudgetMovementListResponse
-
-func (response ListBudgetMovements200JSONResponse) VisitListBudgetMovementsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListBudgetMovementsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListBudgetMovementsdefaultApplicationProblemPlusJSONResponse) VisitListBudgetMovementsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -4704,262 +2043,6 @@ func (response SetProjectMembersdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
-type ListRequisitionsRequestObject struct {
-	Params ListRequisitionsParams
-}
-
-type ListRequisitionsResponseObject interface {
-	VisitListRequisitionsResponse(w http.ResponseWriter) error
-}
-
-type ListRequisitions200JSONResponse RequisitionListResponse
-
-func (response ListRequisitions200JSONResponse) VisitListRequisitionsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListRequisitionsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListRequisitionsdefaultApplicationProblemPlusJSONResponse) VisitListRequisitionsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateRequisitionRequestObject struct {
-	Params CreateRequisitionParams
-	Body   *CreateRequisitionJSONRequestBody
-}
-
-type CreateRequisitionResponseObject interface {
-	VisitCreateRequisitionResponse(w http.ResponseWriter) error
-}
-
-type CreateRequisition201JSONResponse RequisitionResponse
-
-func (response CreateRequisition201JSONResponse) VisitCreateRequisitionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateRequisitiondefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CreateRequisitiondefaultApplicationProblemPlusJSONResponse) VisitCreateRequisitionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetRequisitionRequestObject struct {
-	Id     Id `json:"id"`
-	Params GetRequisitionParams
-}
-
-type GetRequisitionResponseObject interface {
-	VisitGetRequisitionResponse(w http.ResponseWriter) error
-}
-
-type GetRequisition200JSONResponse RequisitionResponse
-
-func (response GetRequisition200JSONResponse) VisitGetRequisitionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetRequisitiondefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response GetRequisitiondefaultApplicationProblemPlusJSONResponse) VisitGetRequisitionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateRequisitionRequestObject struct {
-	Id     Id `json:"id"`
-	Params UpdateRequisitionParams
-	Body   *UpdateRequisitionJSONRequestBody
-}
-
-type UpdateRequisitionResponseObject interface {
-	VisitUpdateRequisitionResponse(w http.ResponseWriter) error
-}
-
-type UpdateRequisition200JSONResponse RequisitionResponse
-
-func (response UpdateRequisition200JSONResponse) VisitUpdateRequisitionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateRequisitiondefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response UpdateRequisitiondefaultApplicationProblemPlusJSONResponse) VisitUpdateRequisitionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CancelRequisitionRequestObject struct {
-	Id     Id `json:"id"`
-	Params CancelRequisitionParams
-	Body   *CancelRequisitionJSONRequestBody
-}
-
-type CancelRequisitionResponseObject interface {
-	VisitCancelRequisitionResponse(w http.ResponseWriter) error
-}
-
-type CancelRequisition200JSONResponse RequisitionResponse
-
-func (response CancelRequisition200JSONResponse) VisitCancelRequisitionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CancelRequisitiondefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response CancelRequisitiondefaultApplicationProblemPlusJSONResponse) VisitCancelRequisitionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SubmitRequisitionRequestObject struct {
-	Id     Id `json:"id"`
-	Params SubmitRequisitionParams
-	Body   *SubmitRequisitionJSONRequestBody
-}
-
-type SubmitRequisitionResponseObject interface {
-	VisitSubmitRequisitionResponse(w http.ResponseWriter) error
-}
-
-type SubmitRequisition200JSONResponse RequisitionResponse
-
-func (response SubmitRequisition200JSONResponse) VisitSubmitRequisitionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SubmitRequisition422ApplicationProblemPlusJSONResponse Problem
-
-func (response SubmitRequisition422ApplicationProblemPlusJSONResponse) VisitSubmitRequisitionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SubmitRequisitiondefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response SubmitRequisitiondefaultApplicationProblemPlusJSONResponse) VisitSubmitRequisitionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type ListRolesRequestObject struct {
 	Params ListRolesParams
 }
@@ -5078,124 +2161,11 @@ func (response CreateSitedefaultApplicationProblemPlusJSONResponse) VisitCreateS
 	return err
 }
 
-type ListWorkflowsRequestObject struct {
-	Params ListWorkflowsParams
-}
-
-type ListWorkflowsResponseObject interface {
-	VisitListWorkflowsResponse(w http.ResponseWriter) error
-}
-
-type ListWorkflows200JSONResponse WorkflowListResponse
-
-func (response ListWorkflows200JSONResponse) VisitListWorkflowsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListWorkflowsdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListWorkflowsdefaultApplicationProblemPlusJSONResponse) VisitListWorkflowsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type PublishWorkflowVersionRequestObject struct {
-	Id     Id `json:"id"`
-	Params PublishWorkflowVersionParams
-	Body   *PublishWorkflowVersionJSONRequestBody
-}
-
-type PublishWorkflowVersionResponseObject interface {
-	VisitPublishWorkflowVersionResponse(w http.ResponseWriter) error
-}
-
-type PublishWorkflowVersion201JSONResponse WorkflowResponse
-
-func (response PublishWorkflowVersion201JSONResponse) VisitPublishWorkflowVersionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type PublishWorkflowVersiondefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response PublishWorkflowVersiondefaultApplicationProblemPlusJSONResponse) VisitPublishWorkflowVersionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
-	// ListApprovalTasks The caller's approval inbox
-	// (GET /approval-tasks)
-	ListApprovalTasks(ctx context.Context, request ListApprovalTasksRequestObject) (ListApprovalTasksResponseObject, error)
-	// ApproveTask Approve a task
-	// (POST /approval-tasks/{id}/approve)
-	ApproveTask(ctx context.Context, request ApproveTaskRequestObject) (ApproveTaskResponseObject, error)
-	// RefreshTaskCandidates Rebuild the eligible approvers of a pending task (tenant admin)
-	// (POST /approval-tasks/{id}/refresh-candidates)
-	RefreshTaskCandidates(ctx context.Context, request RefreshTaskCandidatesRequestObject) (RefreshTaskCandidatesResponseObject, error)
-	// RejectTask Reject a task and release the reservation
-	// (POST /approval-tasks/{id}/reject)
-	RejectTask(ctx context.Context, request RejectTaskRequestObject) (RejectTaskResponseObject, error)
 	// ListAuditLogs List audit entries
 	// (GET /audit-logs)
 	ListAuditLogs(ctx context.Context, request ListAuditLogsRequestObject) (ListAuditLogsResponseObject, error)
-	// ApproveBudgetAdjustment Approve an adjustment proposed by someone else
-	// (POST /budget-adjustments/{id}/approve)
-	ApproveBudgetAdjustment(ctx context.Context, request ApproveBudgetAdjustmentRequestObject) (ApproveBudgetAdjustmentResponseObject, error)
-	// RejectBudgetAdjustment Reject an adjustment
-	// (POST /budget-adjustments/{id}/reject)
-	RejectBudgetAdjustment(ctx context.Context, request RejectBudgetAdjustmentRequestObject) (RejectBudgetAdjustmentResponseObject, error)
-	// ListBudgets List budgets with balances
-	// (GET /budgets)
-	ListBudgets(ctx context.Context, request ListBudgetsRequestObject) (ListBudgetsResponseObject, error)
-	// CreateBudget Create an empty budget
-	// (POST /budgets)
-	CreateBudget(ctx context.Context, request CreateBudgetRequestObject) (CreateBudgetResponseObject, error)
-	// ListBudgetAdjustments List a budget's adjustments
-	// (GET /budgets/{id}/adjustments)
-	ListBudgetAdjustments(ctx context.Context, request ListBudgetAdjustmentsRequestObject) (ListBudgetAdjustmentsResponseObject, error)
-	// ProposeBudgetAdjustment Propose an increase or decrease
-	// (POST /budgets/{id}/adjustments)
-	ProposeBudgetAdjustment(ctx context.Context, request ProposeBudgetAdjustmentRequestObject) (ProposeBudgetAdjustmentResponseObject, error)
-	// ListBudgetMovements List a budget's ledger entries
-	// (GET /budgets/{id}/movements)
-	ListBudgetMovements(ctx context.Context, request ListBudgetMovementsRequestObject) (ListBudgetMovementsResponseObject, error)
 	// ListCostCategories List cost categories
 	// (GET /cost-categories)
 	ListCostCategories(ctx context.Context, request ListCostCategoriesRequestObject) (ListCostCategoriesResponseObject, error)
@@ -5232,24 +2202,6 @@ type StrictServerInterface interface {
 	// SetProjectMembers Replace the members assigned to a project
 	// (PUT /projects/{id}/members)
 	SetProjectMembers(ctx context.Context, request SetProjectMembersRequestObject) (SetProjectMembersResponseObject, error)
-	// ListRequisitions List visible requisitions
-	// (GET /requisitions)
-	ListRequisitions(ctx context.Context, request ListRequisitionsRequestObject) (ListRequisitionsResponseObject, error)
-	// CreateRequisition Save a draft
-	// (POST /requisitions)
-	CreateRequisition(ctx context.Context, request CreateRequisitionRequestObject) (CreateRequisitionResponseObject, error)
-	// GetRequisition Get a requisition with lines and approvals
-	// (GET /requisitions/{id})
-	GetRequisition(ctx context.Context, request GetRequisitionRequestObject) (GetRequisitionResponseObject, error)
-	// UpdateRequisition Edit a draft
-	// (PATCH /requisitions/{id})
-	UpdateRequisition(ctx context.Context, request UpdateRequisitionRequestObject) (UpdateRequisitionResponseObject, error)
-	// CancelRequisition Cancel and release any reservation
-	// (POST /requisitions/{id}/cancel)
-	CancelRequisition(ctx context.Context, request CancelRequisitionRequestObject) (CancelRequisitionResponseObject, error)
-	// SubmitRequisition Reserve budget and start approval
-	// (POST /requisitions/{id}/submit)
-	SubmitRequisition(ctx context.Context, request SubmitRequisitionRequestObject) (SubmitRequisitionResponseObject, error)
 	// ListRoles List the fixed roles
 	// (GET /roles)
 	ListRoles(ctx context.Context, request ListRolesRequestObject) (ListRolesResponseObject, error)
@@ -5259,12 +2211,6 @@ type StrictServerInterface interface {
 	// CreateSite Add a site to a project
 	// (POST /sites)
 	CreateSite(ctx context.Context, request CreateSiteRequestObject) (CreateSiteResponseObject, error)
-	// ListWorkflows Current published policy for each document type
-	// (GET /workflows)
-	ListWorkflows(ctx context.Context, request ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error)
-	// PublishWorkflowVersion Publish a new policy version
-	// (POST /workflows/{id}/versions)
-	PublishWorkflowVersion(ctx context.Context, request PublishWorkflowVersionRequestObject) (PublishWorkflowVersionResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -5309,130 +2255,6 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
-// ListApprovalTasks operation middleware
-func (sh *strictHandler) ListApprovalTasks(w http.ResponseWriter, r *http.Request, params ListApprovalTasksParams) {
-	var request ListApprovalTasksRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListApprovalTasks(ctx, request.(ListApprovalTasksRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListApprovalTasks")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListApprovalTasksResponseObject); ok {
-		if err := validResponse.VisitListApprovalTasksResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ApproveTask operation middleware
-func (sh *strictHandler) ApproveTask(w http.ResponseWriter, r *http.Request, id Id, params ApproveTaskParams) {
-	var request ApproveTaskRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	var body ApproveTaskJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		if !errors.Is(err, io.EOF) {
-			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-			return
-		}
-	} else {
-		request.Body = &body
-	}
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ApproveTask(ctx, request.(ApproveTaskRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ApproveTask")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ApproveTaskResponseObject); ok {
-		if err := validResponse.VisitApproveTaskResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RefreshTaskCandidates operation middleware
-func (sh *strictHandler) RefreshTaskCandidates(w http.ResponseWriter, r *http.Request, id Id, params RefreshTaskCandidatesParams) {
-	var request RefreshTaskCandidatesRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.RefreshTaskCandidates(ctx, request.(RefreshTaskCandidatesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RefreshTaskCandidates")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RefreshTaskCandidatesResponseObject); ok {
-		if err := validResponse.VisitRefreshTaskCandidatesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RejectTask operation middleware
-func (sh *strictHandler) RejectTask(w http.ResponseWriter, r *http.Request, id Id, params RejectTaskParams) {
-	var request RejectTaskRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	var body RejectTaskJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.RejectTask(ctx, request.(RejectTaskRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RejectTask")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RejectTaskResponseObject); ok {
-		if err := validResponse.VisitRejectTaskResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // ListAuditLogs operation middleware
 func (sh *strictHandler) ListAuditLogs(w http.ResponseWriter, r *http.Request, params ListAuditLogsParams) {
 	var request ListAuditLogsRequestObject
@@ -5452,214 +2274,6 @@ func (sh *strictHandler) ListAuditLogs(w http.ResponseWriter, r *http.Request, p
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAuditLogsResponseObject); ok {
 		if err := validResponse.VisitListAuditLogsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ApproveBudgetAdjustment operation middleware
-func (sh *strictHandler) ApproveBudgetAdjustment(w http.ResponseWriter, r *http.Request, id Id, params ApproveBudgetAdjustmentParams) {
-	var request ApproveBudgetAdjustmentRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ApproveBudgetAdjustment(ctx, request.(ApproveBudgetAdjustmentRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ApproveBudgetAdjustment")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ApproveBudgetAdjustmentResponseObject); ok {
-		if err := validResponse.VisitApproveBudgetAdjustmentResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RejectBudgetAdjustment operation middleware
-func (sh *strictHandler) RejectBudgetAdjustment(w http.ResponseWriter, r *http.Request, id Id, params RejectBudgetAdjustmentParams) {
-	var request RejectBudgetAdjustmentRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	var body RejectBudgetAdjustmentJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.RejectBudgetAdjustment(ctx, request.(RejectBudgetAdjustmentRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RejectBudgetAdjustment")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RejectBudgetAdjustmentResponseObject); ok {
-		if err := validResponse.VisitRejectBudgetAdjustmentResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListBudgets operation middleware
-func (sh *strictHandler) ListBudgets(w http.ResponseWriter, r *http.Request, params ListBudgetsParams) {
-	var request ListBudgetsRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListBudgets(ctx, request.(ListBudgetsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListBudgets")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListBudgetsResponseObject); ok {
-		if err := validResponse.VisitListBudgetsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateBudget operation middleware
-func (sh *strictHandler) CreateBudget(w http.ResponseWriter, r *http.Request, params CreateBudgetParams) {
-	var request CreateBudgetRequestObject
-
-	request.Params = params
-
-	var body CreateBudgetJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.CreateBudget(ctx, request.(CreateBudgetRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateBudget")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateBudgetResponseObject); ok {
-		if err := validResponse.VisitCreateBudgetResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListBudgetAdjustments operation middleware
-func (sh *strictHandler) ListBudgetAdjustments(w http.ResponseWriter, r *http.Request, id Id, params ListBudgetAdjustmentsParams) {
-	var request ListBudgetAdjustmentsRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListBudgetAdjustments(ctx, request.(ListBudgetAdjustmentsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListBudgetAdjustments")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListBudgetAdjustmentsResponseObject); ok {
-		if err := validResponse.VisitListBudgetAdjustmentsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ProposeBudgetAdjustment operation middleware
-func (sh *strictHandler) ProposeBudgetAdjustment(w http.ResponseWriter, r *http.Request, id Id, params ProposeBudgetAdjustmentParams) {
-	var request ProposeBudgetAdjustmentRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	var body ProposeBudgetAdjustmentJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ProposeBudgetAdjustment(ctx, request.(ProposeBudgetAdjustmentRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ProposeBudgetAdjustment")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ProposeBudgetAdjustmentResponseObject); ok {
-		if err := validResponse.VisitProposeBudgetAdjustmentResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListBudgetMovements operation middleware
-func (sh *strictHandler) ListBudgetMovements(w http.ResponseWriter, r *http.Request, id Id, params ListBudgetMovementsParams) {
-	var request ListBudgetMovementsRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListBudgetMovements(ctx, request.(ListBudgetMovementsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListBudgetMovements")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListBudgetMovementsResponseObject); ok {
-		if err := validResponse.VisitListBudgetMovementsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6025,194 +2639,6 @@ func (sh *strictHandler) SetProjectMembers(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-// ListRequisitions operation middleware
-func (sh *strictHandler) ListRequisitions(w http.ResponseWriter, r *http.Request, params ListRequisitionsParams) {
-	var request ListRequisitionsRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListRequisitions(ctx, request.(ListRequisitionsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListRequisitions")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListRequisitionsResponseObject); ok {
-		if err := validResponse.VisitListRequisitionsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CreateRequisition operation middleware
-func (sh *strictHandler) CreateRequisition(w http.ResponseWriter, r *http.Request, params CreateRequisitionParams) {
-	var request CreateRequisitionRequestObject
-
-	request.Params = params
-
-	var body CreateRequisitionJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.CreateRequisition(ctx, request.(CreateRequisitionRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateRequisition")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateRequisitionResponseObject); ok {
-		if err := validResponse.VisitCreateRequisitionResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetRequisition operation middleware
-func (sh *strictHandler) GetRequisition(w http.ResponseWriter, r *http.Request, id Id, params GetRequisitionParams) {
-	var request GetRequisitionRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.GetRequisition(ctx, request.(GetRequisitionRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetRequisition")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetRequisitionResponseObject); ok {
-		if err := validResponse.VisitGetRequisitionResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UpdateRequisition operation middleware
-func (sh *strictHandler) UpdateRequisition(w http.ResponseWriter, r *http.Request, id Id, params UpdateRequisitionParams) {
-	var request UpdateRequisitionRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	var body UpdateRequisitionJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.UpdateRequisition(ctx, request.(UpdateRequisitionRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateRequisition")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateRequisitionResponseObject); ok {
-		if err := validResponse.VisitUpdateRequisitionResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// CancelRequisition operation middleware
-func (sh *strictHandler) CancelRequisition(w http.ResponseWriter, r *http.Request, id Id, params CancelRequisitionParams) {
-	var request CancelRequisitionRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	var body CancelRequisitionJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.CancelRequisition(ctx, request.(CancelRequisitionRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CancelRequisition")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CancelRequisitionResponseObject); ok {
-		if err := validResponse.VisitCancelRequisitionResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SubmitRequisition operation middleware
-func (sh *strictHandler) SubmitRequisition(w http.ResponseWriter, r *http.Request, id Id, params SubmitRequisitionParams) {
-	var request SubmitRequisitionRequestObject
-
-	request.Id = id
-	request.Params = params
-
-	var body SubmitRequisitionJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.SubmitRequisition(ctx, request.(SubmitRequisitionRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SubmitRequisition")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SubmitRequisitionResponseObject); ok {
-		if err := validResponse.VisitSubmitRequisitionResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // ListRoles operation middleware
 func (sh *strictHandler) ListRoles(w http.ResponseWriter, r *http.Request, params ListRolesParams) {
 	var request ListRolesRequestObject
@@ -6298,62 +2724,147 @@ func (sh *strictHandler) CreateSite(w http.ResponseWriter, r *http.Request, para
 	}
 }
 
-// ListWorkflows operation middleware
-func (sh *strictHandler) ListWorkflows(w http.ResponseWriter, r *http.Request, params ListWorkflowsParams) {
-	var request ListWorkflowsRequestObject
+// Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
+// Stored as a slice of fixed-width chunks rather than one concatenated
+// const string: with thousands of chunks the chained `+` fold is several
+// times slower for the Go compiler than parsing a slice literal.
+var swaggerSpec = []string{
+	"1Bxpc9u49a9g0J3ZzSx12HE2sfZDx+tNWjfOJHWOduq4CkQ+SYhJgAFA2VqP/nsHAA9QpCTKEpXtp1Ak",
+	"8O4TeM4D9nkUcwZMSTx4wDERJAIFwvw6T4TkQj9Rhgf4WwJijj3MSAR4gH371cPSn0JE9LKI3F8Cm6gp",
+	"Hjzr9z2s5rFeKZWgbIIXCw9fBDm4mKhpAY0G2MMCviVUQIAHSiTgQh5zERGFBzhJzMoq5EsaUbWK1tB8",
+	"dAEGMCZJqPDg+Jmn6aZREuHBkaY6oiz9leOhTMEEhEH0VkwIo38QRTlz2JkCCUAUKP/dcRd2Lnbjb6E3",
+	"y5gzCUY17wQfhRDpR58zBcywTuI4pL5B2Ivtip+/Ss70twLXDwLGeID/0it037NfZS+DazAGIH1BYw0O",
+	"D/BLIbhAP129OkenJ8+ePzHCSPdpsGdJQNUln+jnWPAYhKKWWOJbEA8Y7kkUh5ozIwpJ9YeuTEZWPUtc",
+	"e3onF5to/ihBXMHYrB8rMOtJEBjYJHznkGKlnmLho6/gK71rBGMuYOttPhcCQiPtITWGUKHfF0AUBEOi",
+	"SkoOiIKOohHU8QxMUTVPIW6wi3y1fV9DQSMwC9c0r60vpkorY3CpqwigxO5NjcAyC7mkUl2l1ly1loAo",
+	"Y6ZUQSQ36T4DiRc5PiIEmevfEajN9k4m8EavW5aBoSKFUcfLOZfqnCiYcDGv8tBQeVQOtZhnrupGnIdA",
+	"GF5kkeShibbMUhfgJprPjaqqlGc4nVCeBcX89yb7MTA2EbBHIyjpomIIdYrdRNxmwprT0xT/BZtRRbJI",
+	"WcYKEaFhrX/DfUwFyK0iTEPrFDwE2VgJVzyE17BZ/gaX5SdDUeJivWjOfB9iVRWQ4rfAluz2eMluj/ub",
+	"DNdCWU/BKsfJVZTLNWNyf4KNKLuwW46WpOzhhNFvCaSfdcZaZq4s8/VM7mb/BZzm1v+mDheVcUjmwxVx",
+	"0FvjFg1NnDslWnONuIXddvZe4mgZfb1YdlPFG9hGBdEIRBXPzlLeUyDxsFREJZYmpgv0a3x2/uHi00vs",
+	"4auXn96+fvk7vqnBn0hoXkTWqc8AKLSYkrHOlaws95jjUuUcusyxaHe1QUv6dnaozUB+jIPaYPt9Iuga",
+	"dXMGc9tWui3TKxra7JZ2Pc/6OiXl/kKZ+uUEO+3nab///Oj09PjZyfOT/unpkdOL9qu9aLkVfXQRujK6",
+	"yjCZbFd+mh118nEJ3aLyPN5YeRZUOtt+eVra9dTDMVEKhFbJf69J549+5/Tmp85fs8cnP/+AG9W0DTnc",
+	"zV3K2aWp0+QeXpUr3Kuhnx/lsCQMySgEa+J1bFdhF4cNZdBkRqgBNowo29yoWy8xnXMAVW95rzQoFBF/",
+	"Shl0BJDAvNCrf0USAF1e/o4kmMYUvaiz5QDUykJZCC7KMaPMzJhCGJQPKULKQF73b7rfEmL63jqcEUhJ",
+	"Jg0aNYug2FCnxkrGm3KhxiQMt5RwkSmrUUNRFdZ7vBLEh1VnGSuOGJaYNF8zHE6qNCp3MNzU25l5rKgm",
+	"s5fHFiCRyShDGpT1v3HfsjZWh8rVhcnZ1fnfLz7VViZ1kTSVUxZuLNw1wloVTTORuZHvrPMfHe7Sfzs3",
+	"D33v+HTxw7qksFUwXuLHZWUNB3ssklKIB6+SUry2cFlZtOzFChuUKQ6eNcTulqRySTfNT7oGe3SJcgvz",
+	"TQTlNV6dU+n9q4h6DXPXbxUwwtSQBBFl6Yk9SGXK/9jyPIwII5PsjZ8IiICpIR+PqW/eCvCBzszjmDLC",
+	"fBiSOBbcvorJ3KwX4HNhbwyIPsTkorZ30STu0UOMGh59RPae1tk1CQIBUu4SoFcG1kzmjz7GdgCsCUWa",
+	"sVWR1GFvw/2W99gadhcumzO4RzPS4HYzo93Cj8XfFF/W229/wPRosytBrtK08LAEPxFUzd9rliw5IyAC",
+	"RPH0KsP7j399yC4vzRWBXZdDnSoV2xs7ysa8Wli/vCe+Qj5nSuiHMRdIhtQHiY4RYQF6in6igb3Y8ZAJ",
+	"gP7cQ6lhSQ+NkmAC+sG5tJMeskGNhPJJ9zO7JApysCQIkJoCFUhf8kpkL9j0qzkiAtAooaHqfmafWQeZ",
+	"khVRiQhDaZGKWKIzGOJjNKah7KJ/2vKbatACUAA+jUiIrAJkV4P5YOI2AhbEnDIlEQMI0JfKLeyXLrpQ",
+	"SEKoWUMk4myi6UI+CUMQP0o0A0HHFAJk06ic0lgaKU0EMXC5mlI2MUjPkADJE+GDAwNFZK5XmY5FgEoE",
+	"k+ikf2J2aB+0TDC4A6nQmAqpfkUxkRJ9cVq1L2hE/FtEJPqSvuh+ZnlhPcC/JQJI8irkd+js3QX28AyE",
+	"tOrud4+6fXO6GQMjMcUD/LTb7z41yUdNjan1MuV1FJG3lbv/63r3K5b0lm7BFzcLbxlo74EGi/Qd7I7B",
+	"27hjLR0CxgLktOMTFlBdoMk/AUl5u3MwMnSp0Qn5xHA/AYNdh8QM2ABrE82uVaWxmRJtdeMV7qXwFjMb",
+	"G8lOB1AarLTTH4ubpTGJ435/zYjEdqMRtbfXNXMSb1/bk4h0vqQeaE6lM3HhYZlEERHzVAnIKAsBU4Ka",
+	"WzJFtNquS9cGWKt1D65rY3yHBF8TqSKz5bu57ypavoO/pKlvT/ExhZZKtmDve7BkiYj4DA5Pgs+l6vj2",
+	"hpzC+lDkXKZbL2jNwVdOJ7Tq5FoWyHcZzNw8LcD24eEejrmsEbDteVzGi573Nx7MW5GtRYoX5cLZnGRU",
+	"tHvUCgXrNGupC/agXgsJkZKK57UK1k5B81vzfYSbQuNl9j5MAZkxB11yS2AKjebIXGwizsK5qXQZzECk",
+	"pSsEaAoCutirNR3nqr8dw6kMXhzYbGpmIlo1GoMPdDNklZKdPqzM/kum0yPFhMxKA6g2OxZZlEiFIqL8",
+	"aRd9ZLeM3zEP2dmcwEOJhMDYR0SlWQSBNSWJSBim9mIaIUkiMC1PxWrs/M4BrcYibGY1+0sltbeBbaUR",
+	"y6Ltnx25rrGXCFam3L+BegNtZtk30LpAzhMhdGRLJAhjsPYswk5GovLQTSGn7Agkl5Fp/9fWJumBP942",
+	"P/+p+pqaUZVWC55UsI5isinANvubFGvWSMz47eF6mlXV15Uhw8oft67h1rVr2UHEOTlDNIogoERBON8U",
+	"klz9ZOM9h1JPUpMoz02SlMgnTJ/m+VPCJpBaLL9j1mr1majuoUzaC4lu2vXNkYe4QH5W/41C7t9CYHYg",
+	"n0cjygyN1fT4HpQz/dRScqzOVx04Ox7MHuOQ+IVB/ig3RRptiJWR0HWdk2txLWmrZnTqwCVw02Jm/50T",
+	"KyVrdEfV1D1oJxJRJe0Rur23SN1vvYazi421qf1dtuj/OrfXjVi0mtxnVFI9sxUX4jv4cUbKdEv+WJ67",
+	"ObArLs9uHOb8Is4FWn9ykf7KjhSLwvmw6buSSstjOe3aQ3n258AJtYFZ7DWj6hicl/FS0gkzRwENTMW9",
+	"Qd7ToboL0ljgQY+yK9h7PmE+hN+ZiPRPag9KRFa0r8ypRVHbkh9UhqVazXXaC8b0Pi3s225gJVUbxPve",
+	"rGh0YVsaGnr8X6W3WbpUJpZa1WUeuX6USFJV0ubBChfNcktZyhlwO3DJUhr2arVeOQsCRIz2muWiOy5u",
+	"xyG/21ciyuHZEJwO5BzwZtWZKjNosnmy6xtteRLELCMgEWE6Nzbo9ULuk3DKpRq86L/o90hMe7MjY6yp",
+	"3B6K/6QjPSJdePk7Xv5jyIelEOO+sjfP7hsncbmvs2EZzdT/BgA=",
+}
 
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListWorkflows(ctx, request.(ListWorkflowsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListWorkflows")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
+// decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
+// after base64-decoding and flate-decompressing the embedded blob.
+func decodeSpec() ([]byte, error) {
+	encoded := strings.Join(swaggerSpec, "")
+	compressed, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListWorkflowsResponseObject); ok {
-		if err := validResponse.VisitListWorkflowsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+		return nil, fmt.Errorf("error base64 decoding spec: %w", err)
+	}
+	zr := flate.NewReader(bytes.NewReader(compressed))
+	var buf bytes.Buffer
+	if _, err := buf.ReadFrom(zr); err != nil {
+		return nil, fmt.Errorf("read flate: %w", err)
+	}
+	if err := zr.Close(); err != nil {
+		return nil, fmt.Errorf("close flate reader: %w", err)
+	}
+
+	return buf.Bytes(), nil
+}
+
+var rawSpec = decodeSpecCached()
+
+// a naive cache of the decoded OpenAPI spec
+func decodeSpecCached() func() ([]byte, error) {
+	data, err := decodeSpec()
+	return func() ([]byte, error) {
+		return data, err
 	}
 }
 
-// PublishWorkflowVersion operation middleware
-func (sh *strictHandler) PublishWorkflowVersion(w http.ResponseWriter, r *http.Request, id Id, params PublishWorkflowVersionParams) {
-	var request PublishWorkflowVersionRequestObject
+// Constructs a synthetic filesystem for resolving external references when loading openapi specifications.
+func PathToRawSpec(pathToFile string) map[string]func() ([]byte, error) {
+	res := make(map[string]func() ([]byte, error))
+	if len(pathToFile) > 0 {
+		res[pathToFile] = rawSpec
+	}
 
-	request.Id = id
-	request.Params = params
+	return res
+}
 
-	var body PublishWorkflowVersionJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+// GetSpec returns the OpenAPI specification corresponding to the generated
+// code in this file. External references in the spec are resolved through
+// PathToRawSpec; externally-referenced files must be embedded in their
+// corresponding Go packages (via the import-mapping feature). URL-based
+// external refs are not supported.
+func GetSpec() (swagger *openapi3.T, err error) {
+	resolvePath := PathToRawSpec("")
+
+	loader := openapi3.NewLoader()
+	loader.IsExternalRefsAllowed = true
+	loader.ReadFromURIFunc = func(loader *openapi3.Loader, url *url.URL) ([]byte, error) {
+		pathToFile := url.String()
+		pathToFile = path.Clean(pathToFile)
+		getSpec, ok := resolvePath[pathToFile]
+		if !ok {
+			err1 := fmt.Errorf("path not found: %s", pathToFile)
+			return nil, err1
+		}
+		return getSpec()
+	}
+	var specData []byte
+	specData, err = rawSpec()
+	if err != nil {
 		return
 	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.PublishWorkflowVersion(ctx, request.(PublishWorkflowVersionRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "PublishWorkflowVersion")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
+	swagger, err = loader.LoadFromData(specData)
 	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(PublishWorkflowVersionResponseObject); ok {
-		if err := validResponse.VisitPublishWorkflowVersionResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+		return
 	}
+	return
+}
+
+// GetSpecJSON returns the raw JSON bytes of the embedded OpenAPI
+// specification: decompressed but not unmarshaled. External references
+// are not resolved here; the bytes are the spec exactly as embedded by
+// codegen. The result is cached at package init time, so repeated calls
+// are cheap.
+func GetSpecJSON() ([]byte, error) {
+	return rawSpec()
+}
+
+// GetSwagger returns the OpenAPI specification corresponding to the
+// generated code in this file.
+//
+// Deprecated: GetSwagger predates kin-openapi renaming openapi3.Swagger
+// to openapi3.T. Use [GetSpec] instead. This wrapper is retained for
+// backwards compatibility.
+func GetSwagger() (*openapi3.T, error) {
+	return GetSpec()
 }

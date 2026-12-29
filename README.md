@@ -2,7 +2,7 @@
 
 Procurement control for small companies: from request to resolution. This repository holds the Go API and worker, and the API contract the frontend will be generated from. It is under construction; see the [documentation](docs/README.md) and the [specification](BureauFlow_v2_Master_Specification.md).
 
-**Status:** foundation only. The API answers health checks; there are no business endpoints yet.
+**Status:** foundation, identity and tenancy. You can create organizations, invite members, assign roles and manage projects, sites and cost categories. Budgets, requisitions and approvals come next.
 
 ## Start
 You need Docker, Make and OpenSSL. Development also needs the Go version in `go.mod`.
@@ -17,6 +17,14 @@ This creates `.env` with random local passwords, builds the image, applies migra
 curl -i http://127.0.0.1:8080/readyz
 ```
 
+Try the API as a demo user (`amira`, `bilal` or `chen`):
+
+```bash
+curl -H "Authorization: Bearer $(make -s token USER_NAME=amira)" http://127.0.0.1:8080/api/v1/me
+```
+
+Emails, such as invitations, arrive at http://localhost:8025. Keycloak's admin console is at http://localhost:8081 (user `admin`, password in `.env`). The demo users and the token command exist only in this local setup.
+
 If a port is taken, change it in `.env`. `make down` stops everything and keeps the data.
 
 ## Work on it
@@ -26,9 +34,12 @@ Run `make` to list all commands. Before pushing: `make lint coverage vuln genera
 |---|---|
 | `api/openapi.yaml` | API contract; Go code is generated from it |
 | `cmd` | `api`, `worker` and `migrate` programs |
-| `internal/platform` | Configuration, database, HTTP |
+| `internal/<module>` | One folder per business module; `store` inside it is generated from `queries` |
+| `internal/app` | Connects the modules into one API |
+| `internal/platform` | Configuration, database, HTTP, email, rate limits |
+| `queries` | SQL queries, one file per module |
 | `tests` | All tests, one folder per package, plus the `dbtest` helper |
 | `migrations` | Database changes, in order; never edit one that has been released |
-| `infrastructure/docker/postgres` | Database roles, created on first start only |
+| `infrastructure/docker` | Local setup: database roles (created on first start only) and the Keycloak realm |
 
 Changing a password in `.env` after the first start does not change it in the existing database.

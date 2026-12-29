@@ -6,17 +6,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"bureauflow/internal/platform/database"
 	"bureauflow/internal/platform/httpserver"
 	"bureauflow/internal/platform/service"
 	"bureauflow/tests/dbtest"
 )
 
-func noRoutes(chi.Router, *database.DB) {}
+func noRoutes(context.Context, service.Runtime) error { return nil }
 
 func freeAddr(t *testing.T) string {
 	t.Helper()

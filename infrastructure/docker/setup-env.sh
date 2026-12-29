@@ -1,18 +1,19 @@
 #!/bin/sh
-# Creates .env from .env.example with random local passwords. Keeps an existing .env.
+# Creates .env from .env.example with random local passwords. If .env exists, its values
+# stay as they are and only missing entries are added.
 set -eu
 cd "$(dirname "$0")/../.."
-
-if [ -f .env ]; then
-  echo ".env already exists, left unchanged"
-  exit 0
-fi
-
 umask 077
-while IFS= read -r line; do
+touch .env
+
+grep -E '^[A-Z_]+=' .env.example | while IFS= read -r line; do
+  name="${line%%=*}"
+  if grep -q "^$name=" .env; then
+    continue
+  fi
   case "$line" in
-    *=__GENERATE__) echo "${line%__GENERATE__}$(openssl rand -hex 24)" ;;
-    *) echo "$line" ;;
+    *=__GENERATE__) echo "$name=$(openssl rand -hex 24)" >> .env ;;
+    *) echo "$line" >> .env ;;
   esac
-done < .env.example > .env
-echo "created .env"
+  echo "added $name to .env"
+done

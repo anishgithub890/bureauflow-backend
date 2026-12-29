@@ -34,14 +34,14 @@ Authorization runs inside the transaction, so a membership revoked a moment earl
 
 ## 3. Modules
 
-Code lives in `internal/<module>`. A module may use only the public interface of the modules listed for it, and never their tables.
+Code lives in `internal/<module>`. A module may use only the public interface of the modules listed for it. Only the owner of a table writes it. Any module may join `users` and `roles` in its reads, because names and role keys appear almost everywhere.
 
 | Module | Owns | May call |
 |---|---|---|
 | identity | users, token verification | – |
 | organization | organizations, memberships, invitations | identity, authorization |
 | authorization | roles, permissions, scopes, separation of duties | – |
-| project | projects, sites, members, cost categories | organization |
+| project | projects, sites, members, cost categories | – |
 | budget | budgets, adjustments, ledger | project |
 | workflow | policies, instances, tasks, decisions | authorization, project |
 | requisition | requisitions, lines | project, budget, workflow |
@@ -58,12 +58,14 @@ Code lives in `internal/<module>`. A module may use only the public interface of
 
 All modules may use `authorization`, `audit` and `platform/*`.
 
-Five calls would point backwards and create cycles. In each, the lower module declares a small interface, and `cmd/api/main.go` wires in the implementation:
+Some calls would point backwards and create cycles. In each, the lower module declares a small interface, and `internal/app` wires in the implementation:
 
 | Interface, declared in | Implemented by | Purpose |
 |---|---|---|
-| `authorization.FactReader` | organization, project | Look up membership status and project assignments |
-| `organization.TenantSeeder` | workflow, authorization | Create default roles and policies for a new tenant |
+| `authorization.MembershipReader` | organization | Find the caller's active membership |
+| `project.MemberChecker` | organization | Confirm that IDs are active members |
+| `organization.RevocationHook` | project | Remove project assignments when a member leaves |
+| `organization.TenantSeeder` (slice 3) | workflow | Create default approval policies for a new tenant |
 | `workflow.SubjectHandler` | requisition, purchaseorder | React to an approved or rejected subject |
 | `purchaseorder.SettlementChecker` | invoice | Confirm nothing is unpaid before closing |
 | `quotation.OrderGuard` | purchaseorder | Block reselection while an order exists |

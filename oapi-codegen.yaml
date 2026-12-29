@@ -4,3 +4,7 @@ generate:
   models: true
   chi-server: true
   strict-server: true
+  embedded-spec: true
+output-options:
+  # Only operations that are implemented. Each slice adds its tags.
+  include-tags: [identity, organization, project]

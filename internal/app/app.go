@@ -1,0 +1,82 @@
+// Package app wires the modules into one HTTP API.
+package app
+
+import (
+	"fmt"
+	"log/slog"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+
+	"bureauflow/internal/auditlog"
+	"bureauflow/internal/authorization"
+	"bureauflow/internal/identity"
+	"bureauflow/internal/openapi"
+	"bureauflow/internal/organization"
+	"bureauflow/internal/platform/apperr"
+	"bureauflow/internal/platform/contract"
+	"bureauflow/internal/platform/database"
+	"bureauflow/internal/platform/httpserver"
+	"bureauflow/internal/platform/ratelimit"
+	"bureauflow/internal/project"
+)
+
+// BasePath prefixes every API route.
+const BasePath = "/api/v1"
+
+// Dependencies are the outside services the API needs.
+type Dependencies struct {
+	DB            *database.DB
+	Logger        *slog.Logger
+	Authenticator *identity.Authenticator
+	Limiter       *ratelimit.Limiter
+	Mailer        organization.Mailer
+	WebBaseURL    string
+}
+
+// Embedded types need distinct names to be combined in one struct.
+type (
+	organizationHandler = organization.Handler
+	projectHandler      struct{ *project.Handler }
+	auditHandler        struct{ *auditlog.Handler }
+)
+
+// server implements openapi.StrictServerInterface with the handlers of each module.
+type server struct {
+	*organizationHandler
+	projectHandler
+	auditHandler
+}
+
+// Mount adds the API routes to router.
+func Mount(router chi.Router, deps Dependencies) error {
+	spec, err := openapi.GetSpec()
+	if err != nil {
+		return fmt.Errorf("read API contract: %w", err)
+	}
+	writeError := httpserver.WriteError(deps.Logger)
+	validate, err := contract.Validate(spec, BasePath, writeError)
+	if err != nil {
+		return err
+	}
+
+	guard := authorization.NewGuard(deps.DB, organization.Memberships{})
+	handlers := server{
+		organizationHandler: organization.NewHandler(organization.NewService(
+			deps.DB, guard, deps.Mailer, project.Assignments{}, deps.WebBaseURL)),
+		projectHandler: projectHandler{project.NewHandler(project.NewService(guard, organization.Memberships{}))},
+		auditHandler:   auditHandler{auditlog.NewHandler(guard)},
+	}
+	malformed := func(w http.ResponseWriter, r *http.Request, _ error) {
+		writeError(w, r, apperr.Malformed("The request could not be read."))
+	}
+	strict := openapi.NewStrictHandlerWithOptions(handlers, nil, openapi.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc: malformed, ResponseErrorHandlerFunc: writeError,
+	})
+
+	router.Route(BasePath, func(api chi.Router) {
+		api.Use(deps.Authenticator.Middleware, limitRate(deps.Limiter, writeError), validate)
+		openapi.HandlerWithOptions(strict, openapi.ChiServerOptions{BaseRouter: api, ErrorHandlerFunc: malformed})
+	})
+	return nil
+}

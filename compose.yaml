@@ -46,12 +46,52 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
+  redis:
+    image: redis:8.8.6-alpine3.23@sha256:4b830f6ad71812b89ad3b7763b41db50258020b466deed3be33cfd60b40a0180
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"] # rate limits only, nothing to keep
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 5 }
+
+  mailpit: # catches all local email; read it at http://localhost:8025
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    restart: unless-stopped
+    ports: ["127.0.0.1:${MAILPIT_PORT:-8025}:8025"]
+
+  keycloak: # development mode with an in-container database; the realm file recreates it
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run make setup}
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8081}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      KEYCLOAK_WEB_SECRET: ${KEYCLOAK_WEB_SECRET:?run make setup}
+      DEV_USER_PASSWORD: ${DEV_USER_PASSWORD:?run make setup}
+    ports: ["127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"]
+    volumes: ["./infrastructure/docker/keycloak:/opt/keycloak/data/import:ro"]
+    healthcheck:
+      # The image has bash but no curl.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
   api:
     <<: *service
     command: ["/app/api"]
     environment:
       DATABASE_URL: postgres://bf_app:${BF_APP_PASSWORD}@postgres:5432/bureauflow?sslmode=disable
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      REDIS_URL: redis://redis:6379/0
+      OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8081}/realms/bureauflow
+      OIDC_KEYS_URL: http://keycloak:8080/realms/bureauflow/protocol/openid-connect/certs
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: BureauFlow <no-reply@bureauflow.test>
+      SMTP_ALLOW_PLAINTEXT: "true"
+      WEB_BASE_URL: http://localhost:3000
     ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
     healthcheck: { test: ["CMD", "/app/api", "healthcheck"], interval: 5s, timeout: 4s, retries: 5, start_period: 5s }
 

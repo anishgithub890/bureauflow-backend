@@ -1,10 +1,11 @@
 .DEFAULT_GOAL := help
 GOLANGCI := golangci/golangci-lint:v2.16.0-alpine
+SQLC := sqlc/sqlc:1.32.0
 TRIVY := aquasec/trivy:0.77.0
 TOOL := go tool -modfile=tools/go.mod
-CORE := ./internal/platform/...,./migrations/...
+CORE := $(shell go list ./internal/... ./migrations/... | grep -v -e /store$$ -e /openapi$$ | paste -sd, -)
 
-.PHONY: help setup dev migrate generate generate-check test test-short coverage lint vuln build scan logs down
+.PHONY: help setup dev migrate generate generate-check test test-short coverage lint vuln build scan token logs down
 
 help: ## List commands
 	@awk -F':.*## ' '/^[a-z-]+:.*## /{printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -13,16 +14,17 @@ setup: ## Create .env with random passwords (keeps an existing one)
 	@sh infrastructure/docker/setup-env.sh
 
 dev: setup ## Build and start everything, wait until healthy
-	docker compose up --build --detach --wait postgres api worker
+	docker compose up --build --detach --wait postgres redis mailpit keycloak api worker
 
 migrate: setup ## Apply pending migrations
 	docker compose run --build --rm migrate
 
-generate: ## Regenerate Go code from the API contract
+generate: ## Regenerate Go code from the API contract and SQL queries
 	$(TOOL) oapi-codegen -config oapi-codegen.yaml api/openapi.yaml
+	docker run --rm -v "$(CURDIR)":/src -w /src $(SQLC) generate
 
 generate-check: generate ## Fail if generated code is out of date
-	git diff --exit-code -- internal/openapi
+	git diff --exit-code -- internal
 
 test: ## Run all tests with race detection (needs Docker)
 	go test -race -coverpkg=$(CORE) -coverprofile=coverage.out ./...
@@ -45,6 +47,9 @@ build: setup ## Build the backend image
 scan: build ## Scan the image for serious vulnerabilities
 	docker save bureauflow-backend:dev | docker run --rm -i -v bureauflow-trivy-cache:/root/.cache --entrypoint sh $(TRIVY) -c \
 	  'cat > /tmp/image.tar && trivy image --quiet --input /tmp/image.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1'
+
+token: ## Print an access token for a demo user, e.g. make token USER_NAME=amira
+	@sh infrastructure/docker/dev-token.sh $(or $(USER_NAME),amira)
 
 logs: ## Follow logs
 	docker compose logs --follow

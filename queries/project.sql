@@ -1,0 +1,51 @@
+-- name: InsertProject :exec
+INSERT INTO projects (id, organization_id, code, name) VALUES (@id, @organization_id, @code, @name);
+
+-- name: ListProjects :many
+-- assigned_to limits the result to one member's projects; NULL returns all.
+SELECT p.id, p.code, p.name, p.status, p.created_at FROM projects p
+WHERE p.organization_id = @organization_id
+  AND (sqlc.narg(assigned_to)::uuid IS NULL OR EXISTS (
+    SELECT 1 FROM project_members pm WHERE pm.organization_id = p.organization_id
+      AND pm.project_id = p.id AND pm.membership_id = sqlc.narg(assigned_to)))
+  AND (sqlc.narg(before_time)::timestamptz IS NULL OR (p.created_at, p.id) < (sqlc.narg(before_time), sqlc.narg(before_id)::uuid))
+ORDER BY p.created_at DESC, p.id DESC LIMIT @row_limit;
+
+-- name: ProjectVisible :one
+SELECT EXISTS (
+  SELECT 1 FROM projects p WHERE p.organization_id = @organization_id AND p.id = @id
+    AND (sqlc.narg(assigned_to)::uuid IS NULL OR EXISTS (
+      SELECT 1 FROM project_members pm WHERE pm.organization_id = p.organization_id
+        AND pm.project_id = p.id AND pm.membership_id = sqlc.narg(assigned_to))));
+
+-- name: LockProject :one
+SELECT id, code, name, status, created_at FROM projects
+WHERE organization_id = @organization_id AND id = @id FOR NO KEY UPDATE;
+
+-- name: ProjectMemberIDs :many
+SELECT membership_id FROM project_members
+WHERE organization_id = @organization_id AND project_id = @project_id ORDER BY membership_id;
+
+-- name: DeleteProjectMembers :exec
+DELETE FROM project_members WHERE organization_id = @organization_id AND project_id = @project_id;
+
+-- name: InsertProjectMembers :exec
+INSERT INTO project_members (organization_id, project_id, membership_id)
+SELECT @organization_id::uuid, @project_id::uuid, unnest(@membership_ids::uuid[]);
+
+-- name: DeleteMemberAssignments :exec
+DELETE FROM project_members WHERE organization_id = @organization_id AND membership_id = @membership_id;
+
+-- name: InsertSite :exec
+INSERT INTO sites (id, organization_id, project_id, name, address)
+VALUES (@id, @organization_id, @project_id, @name, @address);
+
+-- name: ListSites :many
+SELECT id, project_id, name, address FROM sites
+WHERE organization_id = @organization_id AND project_id = @project_id ORDER BY name, id;
+
+-- name: InsertCostCategory :exec
+INSERT INTO cost_categories (id, organization_id, name) VALUES (@id, @organization_id, @name);
+
+-- name: ListCostCategories :many
+SELECT id, name, is_active FROM cost_categories WHERE organization_id = @organization_id ORDER BY name, id;

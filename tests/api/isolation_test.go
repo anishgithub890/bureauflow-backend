@@ -1,0 +1,193 @@
+package api_test
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"bureauflow/internal/openapi"
+	"bureauflow/tests/dbtest"
+)
+
+// validBodies holds a well-formed body for every tenant operation that needs one.
+func validBodies(id string) map[string]object {
+	return map[string]object{
+		"SetMemberRoles":     {"roles": []string{"requester"}},
+		"CreateInvitation":   {"email": "x@example.test", "roles": []string{"requester"}},
+		"CreateProject":      {"code": "X1", "name": "X"},
+		"SetProjectMembers":  {"member_ids": []string{id}},
+		"CreateSite":         {"project_id": id, "name": "X"},
+		"CreateCostCategory": {"name": "X"},
+	}
+}
+
+func usesTenant(item *openapi3.PathItem) bool {
+	for _, p := range item.Parameters {
+		if p.Value.Name == "X-Organization-Id" {
+			return true
+		}
+	}
+	return false
+}
+
+// N01, FR15: an outsider gets the same 404 from every tenant route, whether or not the
+// organization exists. Routes come from the contract, so a new one cannot be forgotten.
+func TestEveryTenantRouteIsClosedToOutsiders(t *testing.T) {
+	h := newHarness(t)
+	acme, rival := h.company("acme"), h.company("rival")
+	project := acme.project("P1")
+	insider := acme.call(acme.Admin, "GET", "/sites?project_id="+project, nil)
+	require.Equal(t, 200, insider.Status)
+	spec, err := openapi.GetSpec()
+	require.NoError(t, err)
+	bodies := validBodies(project)
+	tested := 0
+
+	for path, item := range spec.Paths.Map() {
+		if !usesTenant(item) {
+			continue
+		}
+		for method, operation := range item.Operations() {
+			t.Run(operation.OperationID, func(t *testing.T) {
+				var body any
+				if operation.RequestBody != nil {
+					known, ok := bodies[operation.OperationID]
+					require.True(t, ok, "add a valid body for this operation to validBodies")
+					body = known
+				}
+				url := strings.ReplaceAll(path, "{id}", project)
+				if operation.OperationID == "ListSites" {
+					url += "?project_id=" + project
+				}
+				// Each caller is new, so the strict invitation limit is not reached.
+				outsider := h.person("outsider")
+
+				rivalAdmin := h.call(rival.Admin.Token, acme.ID, method, url, body)
+				noMember := h.call(outsider.Token, acme.ID, method, url, body)
+				noTenant := h.call(outsider.Token, uuid.NewString(), method, url, body)
+
+				for _, r := range []response{rivalAdmin, noMember, noTenant} {
+					assert.Equal(t, http.StatusNotFound, r.Status, r.Raw)
+					assert.Equal(t, "not_found", r.code())
+					assert.NotContains(t, r.Body, "detail")
+				}
+				assert.Equal(t, 401, h.call("", acme.ID, method, url, body).Status)
+				assert.Equal(t, 400, h.call(outsider.Token, "", method, url, body).Status)
+			})
+			tested++
+		}
+	}
+	assert.GreaterOrEqual(t, tested, 13)
+}
+
+// FR02, N01: inside one's own tenant, another tenant's IDs behave as if they did not exist.
+func TestForeignIDsLookMissing(t *testing.T) {
+	h := newHarness(t)
+	acme, rival := h.company("acme"), h.company("rival")
+	theirProject, ownProject := rival.project("P1"), acme.project("P1")
+	theirMember := rival.memberID(rival.Admin.Email)
+	do := func(method, path string, body any) response { return acme.call(acme.Admin, method, path, body) }
+
+	for name, r := range map[string]response{
+		"set roles":       do("PUT", "/members/"+theirMember+"/roles", object{"roles": []string{"requester"}}),
+		"revoke":          do("POST", "/members/"+theirMember+"/revoke", nil),
+		"project members": do("PUT", "/projects/"+theirProject+"/members", object{"member_ids": []string{}}),
+		"list sites":      do("GET", "/sites?project_id="+theirProject, nil),
+		"create site":     do("POST", "/sites", object{"project_id": theirProject, "name": "X"}),
+	} {
+		assert.Equal(t, 404, r.Status, name)
+	}
+	assign := do("PUT", "/projects/"+ownProject+"/members", object{"member_ids": []string{theirMember}})
+	assert.Equal(t, 422, assign.Status)
+	assert.Empty(t, h.must(200, do("GET", "/audit-logs?entity_id="+theirProject, nil)).list())
+	assert.Len(t, h.must(200, do("GET", "/projects", nil)).list(), 1)
+}
+
+// N02: the database refuses on its own, even if the Go checks were wrong.
+func TestDatabaseIsolatesTenantsByItself(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	acme, rival := h.company("acme"), h.company("rival")
+	acme.project("P1")
+	rivalProject := rival.project("P1")
+	conn, err := pgx.Connect(ctx, dbtest.Start(t).App)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, conn.Close(ctx)) }()
+	as := func(organization, sql string, args ...any) (rows int64, err error) {
+		tx, err := conn.Begin(ctx)
+		require.NoError(t, err)
+		defer func() { require.NoError(t, tx.Rollback(ctx)) }()
+		_, err = tx.Exec(ctx, "SELECT set_config('app.org_id', $1, true)", organization)
+		require.NoError(t, err)
+		tag, err := tx.Exec(ctx, sql, args...)
+		return tag.RowsAffected(), err
+	}
+
+	for _, table := range tenantTables(t, h) {
+		rows, err := as(acme.ID, "SELECT 1 FROM "+table+" WHERE organization_id = $1", rival.ID)
+		assert.NoError(t, err, table)
+		assert.Zero(t, rows, "%s shows another tenant", table)
+		rows, err = as("", "SELECT 1 FROM "+table)
+		assert.NoError(t, err, table)
+		assert.Zero(t, rows, "%s is readable without a tenant", table)
+	}
+	_, err = as(acme.ID, "INSERT INTO cost_categories (id, organization_id, name) VALUES ($1, $2, 'x')", uuid.New(), rival.ID)
+	assert.ErrorContains(t, err, "row-level security")
+	_, err = as(acme.ID, "INSERT INTO sites (id, organization_id, project_id, name) VALUES ($1, $2, $3, 'x')", uuid.New(), acme.ID, rivalProject)
+	assert.ErrorContains(t, err, "foreign key")
+	rows, err := as(acme.ID, "UPDATE projects SET name = 'stolen' WHERE id = $1", rivalProject)
+	assert.NoError(t, err)
+	assert.Zero(t, rows)
+	rows, err = as(acme.ID, "SELECT 1 FROM users")
+	assert.NoError(t, err)
+	assert.Equal(t, int64(1), rows, "only fellow members are visible")
+}
+
+func tenantTables(t *testing.T, h *harness) []string {
+	t.Helper()
+	rows, err := h.admin.Query(context.Background(), `SELECT c.table_name FROM information_schema.columns c
+		WHERE c.table_schema = 'public' AND c.column_name = 'organization_id' ORDER BY 1`)
+	require.NoError(t, err)
+	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, len(tables), 11)
+	return tables
+}
+
+// N02: read from the catalogue, so a table added later cannot be left unprotected.
+func TestEveryTableForcesRowLevelSecurity(t *testing.T) {
+	h := newHarness(t)
+	rows, err := h.admin.Query(context.Background(), `SELECT relname::text FROM pg_class
+		WHERE relkind IN ('r', 'p') AND relnamespace = 'public'::regnamespace
+		  AND NOT (relrowsecurity AND relforcerowsecurity) ORDER BY 1`)
+	require.NoError(t, err)
+
+	open, err := pgx.CollectRows(rows, pgx.RowTo[string])
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"goose_db_version", "permissions"}, open, "only these hold no tenant data")
+}
+
+// N08
+func TestHistoryCannotBeRewritten(t *testing.T) {
+	ctx := context.Background()
+	conn, err := pgx.Connect(ctx, dbtest.Start(t).App)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, conn.Close(ctx)) }()
+
+	for _, sql := range []string{
+		"UPDATE audit_logs SET action = 'x'", "DELETE FROM audit_logs", "TRUNCATE audit_logs",
+		"DELETE FROM memberships", "UPDATE role_permissions SET scope = 'ORG'", "INSERT INTO permissions VALUES ('a.b')",
+		"UPDATE users SET email = 'x'",
+	} {
+		_, err := conn.Exec(ctx, sql)
+		assert.ErrorContains(t, err, "permission denied", sql)
+	}
+}

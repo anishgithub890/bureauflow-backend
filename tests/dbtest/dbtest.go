@@ -23,8 +23,9 @@ const (
 	startTimeout = 90 * time.Second
 )
 
-// URLs connect to one database under each role.
-type URLs struct{ Owner, App, Worker string }
+// URLs connect to one database under each role. Admin is the superuser: use it only to
+// arrange or inspect data that no application role may touch.
+type URLs struct{ Admin, Owner, App, Worker string }
 
 var start = sync.OnceValues(startPostgres)
 
@@ -76,7 +77,7 @@ func startPostgres() (URLs, error) {
 	url := func(role string) string {
 		return fmt.Sprintf("postgres://%s:%s@%s/bureauflow?sslmode=disable", role, password, endpoint)
 	}
-	urls := URLs{Owner: url("bf_owner"), App: url("bf_app"), Worker: url("bf_worker")}
+	urls := URLs{Admin: url("postgres"), Owner: url("bf_owner"), App: url("bf_app"), Worker: url("bf_worker")}
 	if _, err := migrations.Up(ctx, urls.Owner); err != nil {
 		return URLs{}, err
 	}

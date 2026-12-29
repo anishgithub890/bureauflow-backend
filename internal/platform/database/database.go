@@ -22,6 +22,7 @@ const (
 	codeSerializationFailure = "40001"
 	codeDeadlock             = "40P01"
 	codeLockTimeout          = "55P03"
+	codeUniqueViolation      = "23505"
 )
 
 var (
@@ -85,9 +86,28 @@ func (db *DB) InTenantTx(ctx context.Context, scope Scope, fn TxFunc) error {
 	if scope.OrganizationID == uuid.Nil || scope.UserID == uuid.Nil {
 		return ErrMissingScope
 	}
+	return db.retry(ctx, func() error { return db.run(ctx, scope, fn) })
+}
+
+// InUserTx runs fn for a user who has not chosen a tenant. Row-level security then shows
+// only the user's own profile, memberships and organizations.
+func (db *DB) InUserTx(ctx context.Context, userID uuid.UUID, fn TxFunc) error {
+	if userID == uuid.Nil {
+		return ErrMissingScope
+	}
+	return db.retry(ctx, func() error { return db.run(ctx, Scope{UserID: userID}, fn) })
+}
+
+// InAnonymousTx runs fn before the user is known. No tenant data is visible, so it is
+// useful only for calling the reviewed lookup functions.
+func (db *DB) InAnonymousTx(ctx context.Context, fn TxFunc) error {
+	return db.retry(ctx, func() error { return db.run(ctx, Scope{}, fn) })
+}
+
+func (db *DB) retry(ctx context.Context, run func() error) error {
 	for attempt := 1; ; attempt++ {
-		err := db.runTenantTx(ctx, scope, fn)
-		switch code := sqlState(err); {
+		err := run()
+		switch code := SQLState(err); {
 		case code == codeLockTimeout:
 			return fmt.Errorf("%w: %w", ErrBusy, err)
 		case code != codeDeadlock && code != codeSerializationFailure:
@@ -101,12 +121,12 @@ func (db *DB) InTenantTx(ctx context.Context, scope Scope, fn TxFunc) error {
 	}
 }
 
-func (db *DB) runTenantTx(ctx context.Context, scope Scope, fn TxFunc) error {
+func (db *DB) run(ctx context.Context, scope Scope, fn TxFunc) error {
 	// BeginFunc also rolls back if fn panics.
 	return pgx.BeginFunc(ctx, db.pool, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx,
 			"SELECT set_config('app.org_id', $1, true), set_config('app.user_id', $2, true)",
-			scope.OrganizationID.String(), scope.UserID.String())
+			setting(scope.OrganizationID), setting(scope.UserID))
 		if err != nil {
 			return fmt.Errorf("set tenant context: %w", err)
 		}
@@ -114,7 +134,22 @@ func (db *DB) runTenantTx(ctx context.Context, scope Scope, fn TxFunc) error {
 	})
 }
 
-func sqlState(err error) string {
+// setting renders an unknown ID as empty, which the database reads as NULL.
+func setting(id uuid.UUID) string {
+	if id == uuid.Nil {
+		return ""
+	}
+	return id.String()
+}
+
+// IsUniqueViolation reports whether err broke the named unique constraint.
+func IsUniqueViolation(err error, constraint string) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == codeUniqueViolation && pgErr.ConstraintName == constraint
+}
+
+// SQLState returns the PostgreSQL error code in err, or "".
+func SQLState(err error) string {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
 		return pgErr.Code

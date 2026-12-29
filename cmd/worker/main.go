@@ -3,14 +3,12 @@
 package main
 
 import (
+	"context"
 	"os"
 
-	"github.com/go-chi/chi/v5"
-
-	"bureauflow/internal/platform/database"
 	"bureauflow/internal/platform/service"
 )
 
 func main() {
-	os.Exit(service.Main("worker", os.Args[1:], func(chi.Router, *database.DB) {}))
+	os.Exit(service.Main("worker", os.Args[1:], func(context.Context, service.Runtime) error { return nil }))
 }

@@ -209,6 +209,11 @@ A permission is granted with a scope: `ORG`, `PROJECT` (assigned projects) or `O
 
 A requester must also be assigned to the project. Creating a requisition on an unassigned project returns 404.
 
+### Changing members
+Nobody can change or revoke their own membership. Role changes, revocations and invitations take the organization lock and then read the caller's permissions again. The caller is therefore still an admin when the change commits, so an organization always keeps at least one admin, even if two admins remove each other at the same moment.
+
+An invitation works only while its sender is still an admin. Revoking a member also removes their roles and project assignments, so someone who returns starts from nothing.
+
 ### Separation of duties
 Checked on each document, whatever roles a person holds:
 
@@ -231,9 +236,10 @@ RFC 9457 problem details with a stable `code`, `trace_id` and optional `errors[]
 | Status | Codes |
 |---|---|
 | 400 | `malformed_request`, `idempotency_key_required` |
-| 401 / 403 | `unauthenticated` / `forbidden`, `self_approval_forbidden`, `separation_of_duties` |
+| 401 / 403 | `unauthenticated` / `forbidden`, `email_not_verified`, `self_approval_forbidden`, `separation_of_duties` |
 | 404 | `not_found` (also when the resource exists but is not visible) |
 | 409 | `invalid_state`, `stale_version`, `task_already_decided`, `idempotency_key_reused`, `duplicate` |
+| 413 | `payload_too_large` |
 | 422 | `validation_failed`, `budget_exceeded`, `budget_not_found`, `no_eligible_approver`, `match_failed` |
 | 429 / 503 | `rate_limited` / `temporarily_unavailable` |
 

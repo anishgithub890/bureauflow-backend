@@ -1,6 +1,6 @@
 # Requirements-to-Tests Matrix
 
-Status: N09 is covered by slice 1; everything else is planned. Mark a row done only with a passing CI run.
+Status: slices 1 and 2 have tests: FR01, FR02, N01–N03, N05–N07, N09, N10, and the audit part of N08. FR15 is checked for every route that exists so far. Everything else is planned. Mark a row done only with a passing CI run.
 
 Integration tests use real PostgreSQL through Testcontainers and connect as `bf_app` or `bf_worker`, never as the owner, so RLS and grants are really exercised.
 
