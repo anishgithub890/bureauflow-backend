@@ -1,0 +1,14 @@
+# Added to compose.yaml by run.sh. The load test signs its own tokens, so that Keycloak's
+# speed and the five-minute lifetime of its tokens do not influence the result.
+services:
+  keys:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    command: ["caddy", "file-server", "--root", "/public", "--listen", ":8000"]
+    volumes: ["${LOAD_DIR:?}/public:/public:ro"]
+  postgres:
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements"]
+  api:
+    environment:
+      OIDC_ISSUER: http://load.test
+      OIDC_KEYS_URL: http://keys:8000/keys.json
+      DB_MAX_CONNS: ${API_DB_CONNS:-20} # as in production

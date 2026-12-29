@@ -352,7 +352,7 @@ FROM approval_tasks t
 JOIN workflow_steps s ON s.organization_id = t.organization_id AND s.id = t.workflow_step_id
 JOIN workflow_instances i ON i.organization_id = t.organization_id AND i.id = t.workflow_instance_id
 LEFT JOIN purchase_orders po ON po.organization_id = i.organization_id AND po.id = i.purchase_order_id
-JOIN requisitions r ON r.organization_id = i.organization_id AND r.id = COALESCE(i.requisition_id, po.requisition_id)
+JOIN requisitions r ON r.organization_id = i.organization_id AND r.id = CASE WHEN i.requisition_id IS NULL THEN po.requisition_id ELSE i.requisition_id END
 LEFT JOIN approval_actions a ON a.organization_id = t.organization_id AND a.approval_task_id = t.id
 LEFT JOIN users u ON u.id = a.actor_id
 WHERE t.organization_id = $1
@@ -400,6 +400,7 @@ type ListTasksRow struct {
 }
 
 // candidate selects one member's inbox; assigned_to hides projects they have since left.
+// CASE instead of COALESCE: with row-level security, only CASE lets the join use an index.
 func (q *Queries) ListTasks(ctx context.Context, arg ListTasksParams) ([]ListTasksRow, error) {
 	rows, err := q.db.Query(ctx, listTasks,
 		arg.OrganizationID,

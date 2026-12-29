@@ -172,3 +172,19 @@ func TestOpenFailsFastWithoutLeakingThePassword(t *testing.T) {
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "hunter2")
 }
+
+// Lists have optional filters. With one general plan for all of them, PostgreSQL reads a
+// company's whole history to find a single row (see docs/architecture/LOAD_TEST.md).
+func TestQueriesArePlannedForTheirFilters(t *testing.T) {
+	ctx := context.Background()
+	db, err := database.Open(ctx, dbtest.Start(t).App, 1)
+	require.NoError(t, err)
+	t.Cleanup(db.Close)
+
+	var mode string
+	require.NoError(t, db.InTenantTx(ctx, newScope(), func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, "SHOW plan_cache_mode").Scan(&mode)
+	}))
+
+	assert.Equal(t, "force_custom_plan", mode)
+}

@@ -53,14 +53,27 @@ func (Ledger) Find(ctx context.Context, tx pgx.Tx, organizationID, projectID, ca
 // RequireAvailable locks the budget until the transaction ends and refuses amounts it
 // cannot cover. The balance is revealed only if mayRead is true.
 func (Ledger) RequireAvailable(ctx context.Context, tx pgx.Tx, organizationID, budgetID uuid.UUID, amount int64, mayRead bool) error {
-	budget, err := store.New(tx).LockBudget(ctx, store.LockBudgetParams{OrganizationID: organizationID, ID: budgetID})
+	budget, err := lockBudget(ctx, tx, organizationID, budgetID)
 	if err != nil {
-		return fmt.Errorf("lock budget: %w", err)
+		return err
 	}
 	if amount > budget.AvailableMinor {
 		return exceeded(amount-budget.AvailableMinor, budget.AvailableMinor, mayRead)
 	}
 	return nil
+}
+
+// lockBudget waits for its turn, then locks the budget until the transaction ends.
+func lockBudget(ctx context.Context, tx pgx.Tx, organizationID, budgetID uuid.UUID) (store.LockBudgetRow, error) {
+	queries := store.New(tx)
+	if err := queries.QueueForBudget(ctx, budgetID); err != nil {
+		return store.LockBudgetRow{}, fmt.Errorf("wait for budget: %w", err)
+	}
+	budget, err := queries.LockBudget(ctx, store.LockBudgetParams{OrganizationID: organizationID, ID: budgetID})
+	if err != nil {
+		return store.LockBudgetRow{}, fmt.Errorf("lock budget: %w", err)
+	}
+	return budget, nil
 }
 
 func exceeded(shortfall, available int64, mayRead bool) error {

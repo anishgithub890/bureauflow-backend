@@ -20,6 +20,10 @@ SELECT id FROM budgets
 WHERE organization_id = @organization_id AND project_id = @project_id
   AND cost_category_id = @cost_category_id AND currency = 'AED' AND is_active;
 
+-- name: QueueForBudget :exec
+-- A fair line in front of the row lock, which alone would let newcomers overtake.
+SELECT pg_advisory_xact_lock(hashtextextended(@id::uuid::text, 0));
+
 -- name: LockBudget :one
 SELECT allocated_minor, (allocated_minor - reserved_minor - committed_minor - spent_minor)::bigint AS available_minor
 FROM budgets WHERE organization_id = @organization_id AND id = @id FOR NO KEY UPDATE;

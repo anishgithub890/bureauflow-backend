@@ -165,9 +165,9 @@ func (s *Service) decide(
 // requireRoom locks the budget. A decrease must fit the available amount, and the total
 // must stay within what the API can represent.
 func requireRoom(ctx context.Context, tx pgx.Tx, organizationID uuid.UUID, adjustment store.LockAdjustmentRow) error {
-	budget, err := store.New(tx).LockBudget(ctx, store.LockBudgetParams{OrganizationID: organizationID, ID: adjustment.BudgetID})
+	budget, err := lockBudget(ctx, tx, organizationID, adjustment.BudgetID)
 	if err != nil {
-		return fmt.Errorf("lock budget: %w", err)
+		return err
 	}
 	if decrease := -adjustment.AmountMinor; decrease > budget.AvailableMinor {
 		return exceeded(decrease-budget.AvailableMinor, budget.AvailableMinor, true)

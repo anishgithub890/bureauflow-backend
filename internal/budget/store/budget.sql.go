@@ -412,3 +412,13 @@ func (q *Queries) LockBudget(ctx context.Context, arg LockBudgetParams) (LockBud
 	err := row.Scan(&i.AllocatedMinor, &i.AvailableMinor)
 	return i, err
 }
+
+const queueForBudget = `-- name: QueueForBudget :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::uuid::text, 0))
+`
+
+// A fair line in front of the row lock, which alone would let newcomers overtake.
+func (q *Queries) QueueForBudget(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, queueForBudget, id)
+	return err
+}

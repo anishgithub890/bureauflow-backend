@@ -56,6 +56,8 @@ func Open(ctx context.Context, url string, maxConns int32) (*DB, error) {
 		return nil, fmt.Errorf("parse database URL: %w", err)
 	}
 	cfg.MaxConns = maxConns
+	// Plan each query for the filters it really has; one shared plan would read far too much.
+	cfg.ConnConfig.RuntimeParams["plan_cache_mode"] = "force_custom_plan"
 	cfg.ConnConfig.Tracer = otelpgx.NewTracer() // records queries, but not their values
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
