@@ -230,8 +230,10 @@ func (s *Service) lockOwn(ctx context.Context, tx pgx.Tx, actor authorization.Ac
 	if _, err := find(ctx, tx, actor, id); err != nil {
 		return row, err
 	}
-	return row, apperr.Forbidden("Only the requester can do this.")
+	return row, errNotRequester()
 }
+
+func errNotRequester() error { return apperr.Forbidden("Only the requester can do this.") }
 
 func lock(ctx context.Context, tx pgx.Tx, organizationID, id uuid.UUID) (store.LockRequisitionRow, error) {
 	row, err := store.New(tx).LockRequisition(ctx, store.LockRequisitionParams{OrganizationID: organizationID, ID: id})

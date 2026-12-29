@@ -1,6 +1,6 @@
 # Low-Level Design: States, Transactions, Rules
 
-Status: slices 1 to 5 and 6a are approved and built. The details for slices 6b and 7 were approved on 2026-12-29 and are not built yet. Endpoints are listed in the [API plan](API_PLAN.md), tables in the [database design](DATABASE_DESIGN.md).
+Status: slices 1 to 6 are approved and built. The details for slice 7 were approved on 2026-12-29 and are not built yet. Endpoints are listed in the [API plan](API_PLAN.md), tables in the [database design](DATABASE_DESIGN.md).
 
 ## 1. Lock order
 
@@ -286,7 +286,7 @@ RFC 9457 problem details with a stable `code`, `trace_id` and optional `errors[]
 | 404 | `not_found` (also when the resource exists but is not visible) |
 | 409 | `invalid_state`, `stale_version`, `task_already_decided`, `idempotency_key_reused`, `duplicate` |
 | 413 | `payload_too_large` |
-| 422 | `validation_failed`, `budget_exceeded`, `budget_not_found`, `no_eligible_approver`, `match_failed`, `quotation_incomplete`, `quotation_expired`, `over_receipt`, `overpayment`, `open_obligations`, `report_too_large` |
+| 422 | `validation_failed`, `budget_exceeded`, `budget_not_found`, `no_eligible_approver`, `match_failed`, `quotation_incomplete`, `quotation_expired`, `over_receipt`, `overpayment`, `open_obligations`, `report_too_large`, `too_many_files` |
 | 429 / 503 | `rate_limited` / `temporarily_unavailable` |
 
 403 is used only when the actor can already see the resource. Database errors are logged with the trace ID and never returned.
@@ -330,9 +330,18 @@ One transaction turns an event into notifications and queues their emails. Recip
 
 Each document produces at most one reminder per rule and seven days of being late, enforced by the same unique key.
 
-## 11. Attachments (slice 6b)
+## 11. Attachments
 
-`PENDING_UPLOAD → QUARANTINED → CLEAN | REJECTED`. See [ADR 0017](../adr/0017-file-storage-and-scanning.md) for the steps. Uploads never completed are deleted after a day. Downloads are always sent as attachments, never shown inside the app's origin.
+`PENDING_UPLOAD → QUARANTINED → CLEAN | REJECTED`. The reasons for this design are in [ADR 0017](../adr/0017-file-storage-and-scanning.md).
+
+1. `initiate` checks name, size and access, and returns an upload URL that is valid for 10 minutes and only for that size.
+2. The browser uploads, then calls `complete`. The file is now visible to others, but cannot be downloaded.
+3. The worker reads the file once, at most 10 MB. It rejects it as `MISSING`, `TOO_LARGE`, `WRONG_TYPE` (the content does not match the ending of the name), `MALWARE` or `UNSCANNABLE`. Otherwise it writes the same bytes to `clean`, under a path that includes their SHA-256.
+4. `download` returns a URL valid for one minute. Files are always saved, never shown inside the app's origin.
+
+**Who may add files:** the requester to a request, and those who may manage orders, post receipts or enter invoices to those documents. Whoever may read a document may download its files. The state of the document does not matter. Files cannot be deleted, like comments. A document holds 50 files; simultaneous uploads can exceed that slightly.
+
+**The job of a file** follows from its state: forget an upload that was not completed after a day, check it, or remove it from quarantine. The removal waits until the upload URL has expired; otherwise the file could be uploaded again. A failure of storage or the scanner does not count as an attempt. Each job has a lease of 5 minutes; a worker that lost its lease cannot record a result.
 
 ## 12. Comments, timelines, reports, search
 
@@ -340,7 +349,7 @@ Each document produces at most one reminder per rule and seven days of being lat
 
 **Timelines** are read from the audit log: the document's own entries plus its approvals, an order's receipts and an invoice's payments. Only the action, person, time, approval step, decision and reason are shown, never an amount.
 
-**Dashboard:** budget totals; requisitions in review, late approvals and requests, and the time to approve over the last 90 days (average, median and 90th percentile); open orders, their commitment and late deliveries; and invoices in `EXCEPTION`. A section is left out if the caller has no permission for it.
+**Dashboard:** budget totals; requisitions in review, approved requests not ordered in time, and the time to approve over the last 90 days (average, median and 90th percentile); open orders, their commitment and late deliveries; and invoices in `EXCEPTION`. A section is left out if the caller has no permission for it.
 
 `reporting` only reads. It runs in the caller's tenant transaction, applies the same project reach as the lists, and has a 5-second statement limit, after which the answer is 503. More than 10,000 rows give `report_too_large`; the caller can narrow the report to one project. The overdue report shows the 100 oldest documents of each kind and the total; its CSV file has all of them.
 

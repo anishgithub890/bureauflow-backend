@@ -9,7 +9,7 @@ The pilot wants delivery evidence in slice 5, but the specification requires mal
 Receipts store a delivery note reference and remarks as text. File upload, scanning and signed downloads arrive together in slice 6. The storage product is chosen then, after checking current licensing and maintenance of MinIO and its alternatives.
 
 ## Consequences
-No unsafe interim path. Until slice 6, photos of delivery notes stay outside the system.
+No unsafe interim path. Photos of delivery notes stayed outside the system until slice 6b added attachments ([ADR 0017](0017-file-storage-and-scanning.md)).
 
 ## Alternatives
 Accepting unscanned files internally: rejected; such shortcuts tend to reach customers.

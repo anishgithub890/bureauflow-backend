@@ -2,10 +2,10 @@
 
 Procurement control for small companies: from request to resolution. This repository holds the Go API and worker, and the API contract the frontend will be generated from. It is under construction; see the [documentation](docs/README.md) and the [specification](BureauFlow_v2_Master_Specification.md).
 
-**Status:** all endpoints in the current API contract work. You can create organizations, invite members, assign roles, manage projects, sites and cost categories, set budgets that need two people, raise purchase requisitions that reserve budget and go through approval, compare supplier quotations, approve and issue purchase orders, record deliveries, check supplier invoices against orders and deliveries, record payments, and close orders. People are notified in the app and by email, can comment, and see timelines, a dashboard and reports. Attachments come next.
+**Status:** all endpoints in the current API contract work. You can create organizations, invite members, assign roles, manage projects, sites and cost categories, set budgets that need two people, raise purchase requisitions that reserve budget and go through approval, compare supplier quotations, approve and issue purchase orders, record deliveries, check supplier invoices against orders and deliveries, record payments, and close orders. People are notified in the app and by email, can comment, attach files that are scanned for viruses, and see timelines, a dashboard and reports. Monitoring, backups and deployment come next.
 
 ## Start
-You need Docker, Make and OpenSSL. Development also needs the Go version in `go.mod`.
+You need Docker with at least 4 GB of memory, Make and OpenSSL. The virus scanner alone uses about 1 GB. Development also needs the Go version in `go.mod`.
 
 ```bash
 make dev
@@ -36,10 +36,10 @@ Run `make` to list all commands. Before pushing: `make lint coverage vuln genera
 | `cmd` | `api`, `worker` and `migrate` programs |
 | `internal/<module>` | One folder per business module; `store` inside it is generated from `queries` |
 | `internal/app` | Connects the modules into one API |
-| `internal/platform` | Configuration, database, HTTP, email, rate limits, money, idempotency, events |
+| `internal/platform` | Configuration, database, HTTP, email, rate limits, money, idempotency, events, file storage, virus scanner |
 | `queries` | SQL queries, one file per module |
 | `tests` | All tests, one folder per package, plus the `dbtest` helper |
 | `migrations` | Database changes, in order; never edit one that has been released |
-| `infrastructure/docker` | Local setup: database roles (created on first start only) and the Keycloak realm. `keycloak-themes` is a copy of `keycloak-theme/bureauflow` in the frontend repository; change it there |
+| `infrastructure/docker` | Local setup: database roles (created on first start only), storage buckets and the Keycloak realm. `keycloak-themes` is a copy of `keycloak-theme/bureauflow` in the frontend repository; change it there |
 
 Changing a password in `.env` after the first start does not change it in the existing database.

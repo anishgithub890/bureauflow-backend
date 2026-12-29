@@ -56,3 +56,15 @@ func (Directory) RequireVisible(ctx context.Context, tx pgx.Tx, actor authorizat
 	_, err := find(ctx, tx, actor, id)
 	return err
 }
+
+// RequireOwn also returns forbidden unless the actor is the requester.
+func (Directory) RequireOwn(ctx context.Context, tx pgx.Tx, actor authorization.Actor, id uuid.UUID) error {
+	row, err := find(ctx, tx, actor, id)
+	if err != nil {
+		return err
+	}
+	if row.RequesterID != actor.UserID {
+		return errNotRequester()
+	}
+	return nil
+}

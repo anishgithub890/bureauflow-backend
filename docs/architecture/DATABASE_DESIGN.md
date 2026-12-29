@@ -101,11 +101,12 @@ Every table also has `id`, `organization_id`, `created_at`, tenant foreign keys,
 
 `outbox_events` gains `actor_id`, filled in by the database. The worker gets read access to single columns only, never to amounts, prices or free text.
 
-### Migration for slice 6b
+### Migration 8 (slice 6b, built)
 
 | Table | Main columns and rules |
 |---|---|
-| attachments | parent as for comments; also receipts. `file_name`, `state`, random object keys, `size_bytes`, `sha256`, `content_type`, `uploaded_by` |
+| attachments | parent as for comments, also receipts; `file_name`, `state`, random `object_key`, `size_bytes`, `sha256`, `content_type`, `rejection_reason`, `upload_expires_at`, `uploaded_by`. Row-level security lets the API only announce a file and mark it as uploaded. Only the worker can decide, once |
+| attachment_jobs | the next thing the worker must do with a file: `available_at`, `lease_token`, `attempts`, `last_error`. Deleted when nothing is left to do |
 
 ### Migration for slice 7
 - Read grants for the worker's reconciliation.

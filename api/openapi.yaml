@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: BureauFlow API
-  version: 0.5.0
+  version: 0.6.0
   description: |
-    Exact contract for slices 2 to 6a (identity, tenancy, projects, budgets, requisitions, approvals, suppliers, quotations, purchase orders, receipts, invoices, payments, notifications, comments, timelines, reports).
+    Exact contract for slices 2 to 6 (identity, tenancy, projects, budgets, requisitions, approvals, suppliers, quotations, purchase orders, receipts, invoices, payments, notifications, comments, timelines, attachments, reports).
     Later slices add their paths before they are built.
 
     - Money is an integer number of fils. Quantities are decimal strings.
@@ -1093,6 +1093,111 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TimelineResponse' } } } }
         default: { $ref: '#/components/responses/Problem' }
 
+  /attachments/initiate:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    post:
+      tags: [attachment]
+      operationId: initiateAttachment
+      summary: Announce a file and get a URL to upload it to
+      description: |
+        Send the file with PUT to `upload.url` before it expires, without an Authorization header and with exactly
+        `size_bytes` bytes. Then call complete. PDF, JPEG and PNG up to 10 MB; at most 50 files per document.
+        Allowed for the requester of a requisition, and with po.manage, receipt.post or invoice.enter for an order,
+        a goods receipt or an invoice.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AttachmentInput' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/InitiatedAttachmentResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /attachments/{id}/complete:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [attachment]
+      operationId: completeAttachment
+      summary: Say that the file was uploaded
+      description: Only the uploader can do this, within a day. The file is then checked in the background. Repeating it changes nothing.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AttachmentResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /attachments/{id}:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [attachment]
+      operationId: getAttachment
+      summary: One attachment, for example to see whether it was checked
+      description: For everyone who may read the document. Before the upload is complete, only for the uploader.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AttachmentResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /attachments/{id}/download:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [attachment]
+      operationId: downloadAttachment
+      summary: Get a URL to download the file
+      description: For everyone who may read the document. The URL is valid for 60 seconds. 409 invalid_state unless the file is CLEAN.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SignedUrlResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /requisitions/{id}/attachments:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [attachment]
+      operationId: listRequisitionAttachments
+      summary: Files of the requisition
+      description: For everyone who may read the requisition. Includes files that are being checked or were rejected.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AttachmentListResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /purchase-orders/{id}/attachments:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [attachment]
+      operationId: listPurchaseOrderAttachments
+      summary: Files of the purchase order
+      description: For everyone who may read the purchase order. Includes files that are being checked or were rejected.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AttachmentListResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /receipts/{id}/attachments:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [attachment]
+      operationId: listReceiptAttachments
+      summary: Files of the goods receipt
+      description: For everyone who may read the goods receipt. Includes files that are being checked or were rejected.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AttachmentListResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /invoices/{id}/attachments:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [attachment]
+      operationId: listInvoiceAttachments
+      summary: Files of the invoice
+      description: For everyone who may read the invoice. Includes files that are being checked or were rejected.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AttachmentListResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
   /dashboard/summary:
     parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
     get:
@@ -2084,14 +2189,66 @@ components:
       properties:
         id: { type: string, format: uuid }
         action: { type: string, example: requisition.submit }
-        entity_type: { type: string, description: 'The document itself, or an approval task, receipt or payment of it', example: requisition }
+        entity_type: { type: string, description: 'The document itself, or an approval task, receipt, payment or attachment of it', example: requisition }
         entity_id: { type: string, format: uuid }
         actor: { $ref: '#/components/schemas/UserRef' }
         step: { type: string, description: Name of the approval step }
         decision: { type: string, enum: [APPROVED, REJECTED] }
         reason: { type: string }
+        file_name: { type: string, description: Of an attachment }
         created_at: { type: string, format: date-time }
     TimelineResponse: { type: object, required: [data, meta], properties: { data: { type: array, items: { $ref: '#/components/schemas/TimelineEntry' } }, meta: { $ref: '#/components/schemas/PageMeta' } } }
+
+    AttachmentSubject: { type: string, enum: [REQUISITION, PURCHASE_ORDER, GOODS_RECEIPT, INVOICE] }
+    AttachmentState:
+      type: string
+      enum: [PENDING_UPLOAD, QUARANTINED, CLEAN, REJECTED]
+      description: Only CLEAN files can be downloaded. QUARANTINED files are waiting for the virus scan.
+    AttachmentRejection:
+      type: string
+      enum: [MISSING, WRONG_TYPE, TOO_LARGE, MALWARE, UNSCANNABLE]
+      description: |
+        MISSING - no file had arrived when complete was called. WRONG_TYPE - the content is not what the file name says.
+        UNSCANNABLE - it could not be checked, for example because it needs a password.
+    AttachmentInput:
+      type: object
+      required: [subject_type, subject_id, file_name, size_bytes]
+      properties:
+        subject_type: { $ref: '#/components/schemas/AttachmentSubject' }
+        subject_id: { type: string, format: uuid }
+        file_name: { type: string, minLength: 1, maxLength: 200, description: 'Must end in .pdf, .jpg, .jpeg or .png', example: delivery-note.pdf }
+        size_bytes: { type: integer, format: int64, minimum: 1, maximum: 10485760 }
+    Attachment:
+      type: object
+      required: [id, subject_type, subject_id, file_name, size_bytes, state, uploaded_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        subject_type: { $ref: '#/components/schemas/AttachmentSubject' }
+        subject_id: { type: string, format: uuid }
+        file_name: { type: string }
+        size_bytes: { type: integer, format: int64 }
+        state: { $ref: '#/components/schemas/AttachmentState' }
+        rejection_reason: { $ref: '#/components/schemas/AttachmentRejection' }
+        content_type: { type: string, description: Taken from the content. Only for CLEAN files }
+        sha256: { type: string, description: Fingerprint of the content. Only for CLEAN files }
+        uploaded_by: { $ref: '#/components/schemas/UserRef' }
+        created_at: { type: string, format: date-time }
+    SignedUrl:
+      type: object
+      required: [url, expires_at]
+      properties:
+        url: { type: string, description: Whoever has it can use it until it expires. Do not store or log it }
+        expires_at: { type: string, format: date-time }
+    InitiatedAttachment:
+      type: object
+      required: [attachment, upload]
+      properties:
+        attachment: { $ref: '#/components/schemas/Attachment' }
+        upload: { $ref: '#/components/schemas/SignedUrl' }
+    InitiatedAttachmentResponse: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/InitiatedAttachment' } } }
+    AttachmentResponse: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/Attachment' } } }
+    AttachmentListResponse: { type: object, required: [data, meta], properties: { data: { type: array, items: { $ref: '#/components/schemas/Attachment' } }, meta: { $ref: '#/components/schemas/PageMeta' } } }
+    SignedUrlResponse: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/SignedUrl' } } }
 
     BudgetFigures:
       type: object

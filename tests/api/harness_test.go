@@ -55,6 +55,7 @@ type harness struct {
 	admin   *pgxpool.Pool // superuser, for arranging and inspecting only
 	redis   *miniredis.Miniredis
 	mail    *outbox
+	files   *fileStore
 	idpDown atomic.Bool // the identity provider stops serving its keys
 	logs    *syncBuffer
 }
@@ -63,7 +64,7 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	urls := dbtest.Start(t)
 	ctx := context.Background()
-	h := &harness{t: t, redis: miniredis.RunT(t), mail: &outbox{}, logs: &syncBuffer{}}
+	h := &harness{t: t, redis: miniredis.RunT(t), mail: &outbox{}, files: newFileStore(), logs: &syncBuffer{}}
 
 	db, err := database.Open(ctx, urls.App, 8)
 	require.NoError(t, err)
@@ -89,7 +90,7 @@ func newHarness(t *testing.T) *harness {
 	logger := slog.New(slog.NewJSONHandler(h.logs, nil))
 	router := httpserver.NewRouter(logger, db.Ping)
 	require.NoError(t, app.Mount(router, app.Dependencies{
-		DB: db, Logger: logger, Mailer: h.mail, WebBaseURL: "https://app.test",
+		DB: db, Logger: logger, Mailer: h.mail, Files: h.files, WebBaseURL: "https://app.test",
 		Authenticator: identity.NewAuthenticator(ctx, identity.Config{Issuer: issuer, KeysURL: keys.URL, Audience: audience}, db, logger),
 		Limiter:       ratelimit.New(client, logger, time.Now),
 	}))

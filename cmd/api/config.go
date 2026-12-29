@@ -7,12 +7,14 @@ import (
 
 	"bureauflow/internal/identity"
 	"bureauflow/internal/platform/mail"
+	"bureauflow/internal/platform/storage"
 )
 
 // apiConfig holds the settings only the API needs.
 type apiConfig struct {
 	Identity   identity.Config
 	Mail       mail.Config
+	Storage    storage.Config
 	RedisURL   string `env:"REDIS_URL,required,notEmpty"`
 	WebBaseURL string `env:"WEB_BASE_URL,required,notEmpty"`
 }

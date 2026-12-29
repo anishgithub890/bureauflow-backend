@@ -18,7 +18,7 @@ import (
 // Entry describes one change. Before and After must not contain secrets.
 type Entry struct {
 	OrganizationID uuid.UUID
-	ActorID        uuid.UUID
+	ActorID        uuid.UUID // uuid.Nil if the system did it
 	Action         string
 	EntityType     string
 	EntityID       uuid.UUID
@@ -39,8 +39,12 @@ func Record(ctx context.Context, tx pgx.Tx, entry Entry) error {
 	if err != nil {
 		return err
 	}
+	var actorID *uuid.UUID
+	if entry.ActorID != uuid.Nil {
+		actorID = &entry.ActorID
+	}
 	err = store.New(tx).InsertAuditLog(ctx, store.InsertAuditLogParams{
-		ID: id, OrganizationID: entry.OrganizationID, ActorID: &entry.ActorID,
+		ID: id, OrganizationID: entry.OrganizationID, ActorID: actorID,
 		Action: entry.Action, EntityType: entry.EntityType, EntityID: entry.EntityID,
 		CorrelationID: httpserver.TraceID(ctx), Before: before, After: after,
 	})

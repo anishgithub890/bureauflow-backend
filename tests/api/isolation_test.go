@@ -71,6 +71,8 @@ func validBodies(id string) map[string]object {
 		"CreateRequisitionComment":   {"body": "X"},
 		"CreatePurchaseOrderComment": {"body": "X"},
 		"CreateInvoiceComment":       {"body": "X"},
+
+		"InitiateAttachment": {"subject_type": "INVOICE", "subject_id": uuid.NewString(), "file_name": "x.pdf", "size_bytes": 1},
 	}
 }
 
@@ -130,7 +132,7 @@ func TestEveryTenantRouteIsClosedToOutsiders(t *testing.T) {
 			tested++
 		}
 	}
-	assert.GreaterOrEqual(t, tested, 94)
+	assert.GreaterOrEqual(t, tested, 102)
 }
 
 // FR02, N01: inside one's own tenant, another tenant's IDs behave as if they did not exist.
@@ -205,7 +207,7 @@ func tenantTables(t *testing.T, h *harness) []string {
 	require.NoError(t, err)
 	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(tables), 43)
+	require.GreaterOrEqual(t, len(tables), 45)
 	return tables
 }
 
@@ -249,6 +251,8 @@ func TestHistoryCannotBeRewritten(t *testing.T) {
 		"UPDATE payment_records SET amount_minor = 1", "DELETE FROM payment_records",
 		"UPDATE comments SET body = 'x'", "DELETE FROM comments", "UPDATE notifications SET title = 'x'",
 		"DELETE FROM notifications", "INSERT INTO notifications (id) VALUES (uuidv7())", "SELECT 1 FROM email_deliveries",
+		"DELETE FROM attachments", "UPDATE attachments SET file_name = 'x'", "UPDATE attachments SET rejection_reason = NULL",
+		"DELETE FROM attachment_jobs", "UPDATE attachment_jobs SET attempts = 0",
 	} {
 		_, err := conn.Exec(ctx, sql)
 		assert.ErrorContains(t, err, "permission denied", sql)

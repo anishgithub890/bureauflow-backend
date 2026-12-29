@@ -12,6 +12,7 @@ linters:
         identity:
           files: ["**/internal/identity/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -32,6 +33,7 @@ linters:
         authorization:
           files: ["**/internal/authorization/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -51,6 +53,7 @@ linters:
         audit:
           files: ["**/internal/audit/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -72,6 +75,7 @@ linters:
         organization:
           files: ["**/internal/organization/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -90,6 +94,7 @@ linters:
         project:
           files: ["**/internal/project/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -128,6 +133,7 @@ linters:
         budget:
           files: ["**/internal/budget/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -149,6 +155,7 @@ linters:
         workflow:
           files: ["**/internal/workflow/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -170,6 +177,7 @@ linters:
         requisition:
           files: ["**/internal/requisition/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -189,6 +197,7 @@ linters:
         supplier:
           files: ["**/internal/supplier/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -211,6 +220,7 @@ linters:
         quotation:
           files: ["**/internal/quotation/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -230,6 +240,7 @@ linters:
         purchaseorder:
           files: ["**/internal/purchaseorder/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -247,6 +258,7 @@ linters:
         receiving:
           files: ["**/internal/receiving/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -268,6 +280,7 @@ linters:
         invoice:
           files: ["**/internal/invoice/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -286,6 +299,7 @@ linters:
         payment:
           files: ["**/internal/payment/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
@@ -299,6 +313,25 @@ linters:
             - { pkg: bureauflow/internal/budget, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/receiving, desc: see the module table in HLD section 3 }
+        attachment:
+          files: ["**/internal/attachment/**"]
+          deny:
+            - { pkg: bureauflow/internal/payment, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/quotation, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/budget, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/workflow, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/organization, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/project, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/notification, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/activity, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/reporting, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/app, desc: see the module table in HLD section 3 }
+            - { pkg: bureauflow/internal/auditlog, desc: see the module table in HLD section 3 }
+        attachment-tables:
+          files: ["!**/internal/attachment/**"]
+          deny:
+            - { pkg: bureauflow/internal/attachment/store, desc: only the owner of a table may write it }
         payment-tables:
           files: ["!**/internal/payment/**"]
           deny:
@@ -306,6 +339,7 @@ linters:
         notification:
           files: ["**/internal/notification/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/receiving, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/payment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }
@@ -328,6 +362,7 @@ linters:
         activity:
           files: ["**/internal/activity/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/receiving, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/payment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }
@@ -347,6 +382,7 @@ linters:
         reporting:
           files: ["**/internal/reporting/**"]
           deny:
+            - { pkg: bureauflow/internal/attachment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/receiving, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/payment, desc: see the module table in HLD section 3 }
             - { pkg: bureauflow/internal/supplier, desc: see the module table in HLD section 3 }

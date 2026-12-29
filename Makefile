@@ -14,7 +14,8 @@ setup: ## Create .env with random passwords (keeps an existing one)
 	@sh infrastructure/docker/setup-env.sh
 
 dev: setup ## Build and start everything, wait until healthy
-	docker compose up --build --detach --wait postgres redis mailpit keycloak api worker
+	docker compose up --build --detach --wait postgres redis mailpit keycloak storage scanner api worker
+	docker compose run --rm storage-setup
 
 migrate: setup ## Apply pending migrations
 	docker compose run --build --rm migrate

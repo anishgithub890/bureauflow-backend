@@ -1,6 +1,6 @@
 # Threat Model
 
-Status: controls T01–T05, T07–T16 and T20–T24 are implemented for everything built so far; the rest is design. Nobody other than the author has reviewed them yet. Test IDs refer to the [test matrix](../architecture/TEST_MATRIX.md). Reviewed again at each slice.
+Status: controls T01–T05, T07–T17 and T20–T24 are implemented for everything built so far; the rest is design. Nobody other than the author has reviewed them yet. Test IDs refer to the [test matrix](../architecture/TEST_MATRIX.md). Reviewed again at each slice.
 
 ## What we protect
 1. Separation between tenants
@@ -32,7 +32,7 @@ An outsider; a user of another tenant; an insider trying to approve or pay their
 | T14 | Rewriting history | No update or delete privilege on ledger, audit or decisions. **A database superuser still could** | N08 |
 | T15 | Secrets or personal data in logs | Allow-list of logged fields; database errors never returned | N09 |
 | T16 | Flooding or brute force | Rate limits per user, body limits, timeouts, page limits. **Requests without a valid token are not limited here**; the reverse proxy must limit them per address | N10 |
-| T17 | Malicious upload | No uploads until slice 6b; then quarantine, content checks, scan, and download of only the scanned bytes ([ADR 0017](../adr/0017-file-storage-and-scanning.md)) | N13 |
+| T17 | Malicious upload | Quarantine, type taken from the content, scan, rejection of files that cannot be looked into, and download of only the scanned bytes. Separate storage keys and database rights: the API cannot release a file ([ADR 0017](../adr/0017-file-storage-and-scanning.md)) | N13 |
 | T18 | CSRF and XSS | SameSite cookies, origin checks, output escaping in the BFF and UI | UI phase |
 | T19 | Server-side request forgery | The API fetches no user-supplied URL; Keycloak and SMTP hosts come from configuration | review |
 | T20 | Vulnerable dependency or image | Pinned versions; govulncheck and Trivy in CI | CI |

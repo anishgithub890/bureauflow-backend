@@ -25,7 +25,7 @@ The architecture for all slices was approved on 2026-12-29. **Built so far: slic
 | 4 ✓ | Supplier, quotation, PO | No order can be issued twice or without final approval | 4 |
 | 5 ✓ | Receiving, invoice, payment | The full path from request to closed order works; mismatches and simultaneous authorizations are blocked | 5 |
 | 6a ✓ | Notifications, comments, timeline, reports, search | Each event notifies each person once, also after a crash | 6 (backend part) |
-| 6b | Attachments with scanning | No unscanned file can be downloaded | 6 (backend part) |
+| 6b ✓ | Attachments with scanning | No unscanned file can be downloaded | 6 (backend part) |
 | 7 | Hardening and deployment | Backup restored, load measured, security reviewed, runbooks written | 7 |
 
 Each slice starts with its part of the API contract and ends with a review by the owner. Slices 3b, 4 and 5 depend on each other in that order. 6a and 6b can be swapped.

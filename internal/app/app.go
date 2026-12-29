@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"bureauflow/internal/activity"
+	"bureauflow/internal/attachment"
 	"bureauflow/internal/auditlog"
 	"bureauflow/internal/authorization"
 	"bureauflow/internal/budget"
@@ -43,6 +44,7 @@ type Dependencies struct {
 	Authenticator *identity.Authenticator
 	Limiter       *ratelimit.Limiter
 	Mailer        organization.Mailer
+	Files         attachment.Signer
 	WebBaseURL    string
 }
 
@@ -63,6 +65,7 @@ type (
 	notificationHandler struct{ *notification.Handler }
 	activityHandler     struct{ *activity.Handler }
 	reportHandler       struct{ *reporting.Handler }
+	attachmentHandler   struct{ *attachment.Handler }
 )
 
 // server implements openapi.StrictServerInterface with the handlers of each module.
@@ -82,6 +85,7 @@ type server struct {
 	notificationHandler
 	activityHandler
 	reportHandler
+	attachmentHandler
 }
 
 // Mount adds the API routes to router.
@@ -118,6 +122,7 @@ func Mount(router chi.Router, deps Dependencies) error {
 		notificationHandler: notificationHandler{notification.NewHandler(guard)},
 		activityHandler:     activityHandler{activity.NewHandler(activity.NewService(guard))},
 		reportHandler:       reportHandler{reporting.NewHandler(reporting.NewService(guard))},
+		attachmentHandler:   attachmentHandler{attachment.NewHandler(attachment.NewService(guard, deps.Files))},
 	}
 	malformed := func(w http.ResponseWriter, r *http.Request, _ error) {
 		writeError(w, r, apperr.Malformed("The request could not be read."))

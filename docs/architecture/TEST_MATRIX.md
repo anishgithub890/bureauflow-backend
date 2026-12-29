@@ -1,6 +1,6 @@
 # Requirements-to-Tests Matrix
 
-Status: slices 1 to 5 and 6a have tests: FR01–FR16, N01–N12 and N14. FR15 is checked for every route that exists so far. All property tests exist. Everything else is planned. Mark a row done only with a passing CI run.
+Status: slices 1 to 6 have tests: FR01–FR16 and N01–N14. FR15 is checked for every route that exists so far. All property tests exist. Everything else is planned. Mark a row done only with a passing CI run.
 
 Integration tests use real PostgreSQL through Testcontainers and connect as `bf_app` or `bf_worker`, never as the owner, so RLS and grants are really exercised.
 
@@ -44,7 +44,7 @@ All tests live in `tests/<package>`, apart from the code they test, so they use 
 | N10 | 2 | Limits apply; behaviour with Redis stopped matches ADR 0013 |
 | N11 | 3 | `available_minor` absent without `budget.read` |
 | N12 | 4 | An issued PO prints the same after its supplier is changed |
-| N13 | 6 | File replaced after the scan, wrong type, oversized file and test virus are never downloadable; scanner stopped releases nothing |
+| N13 | 6 | File replaced during or after the scan, wrong type, oversized file, password-protected file, zip bomb and test virus are never downloadable; scanner stopped releases nothing |
 | N14 | 6 | CSV text starting with a formula sign is neutralised; notifications of another member are invisible; the worker's role cannot read amounts |
 
 ## Property tests

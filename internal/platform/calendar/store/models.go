@@ -36,6 +36,35 @@ type ApprovalTaskCandidate struct {
 	MembershipID   uuid.UUID
 }
 
+type Attachment struct {
+	ID              uuid.UUID
+	OrganizationID  uuid.UUID
+	RequisitionID   *uuid.UUID
+	PurchaseOrderID *uuid.UUID
+	GoodsReceiptID  *uuid.UUID
+	InvoiceID       *uuid.UUID
+	FileName        string
+	ObjectKey       uuid.UUID
+	SizeBytes       int64
+	State           string
+	UploadExpiresAt time.Time
+	ContentType     *string
+	Sha256          []byte
+	RejectionReason *string
+	UploadedBy      uuid.UUID
+	CheckedAt       *time.Time
+	CreatedAt       time.Time
+}
+
+type AttachmentJob struct {
+	AttachmentID   uuid.UUID
+	OrganizationID uuid.UUID
+	Attempts       int16
+	AvailableAt    time.Time
+	LeaseToken     *uuid.UUID
+	LastError      *string
+}
+
 type AuditLog struct {
 	ID             uuid.UUID
 	OrganizationID uuid.UUID

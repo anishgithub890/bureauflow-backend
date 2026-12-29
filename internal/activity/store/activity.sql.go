@@ -116,10 +116,14 @@ WITH parts AS (
   SELECT g.id FROM goods_receipts g WHERE g.organization_id = $2 AND g.purchase_order_id = $1::uuid
   UNION ALL
   SELECT p.id FROM payment_records p WHERE p.organization_id = $2 AND p.invoice_id = $1::uuid
+  UNION ALL
+  SELECT f.id FROM attachments f
+  LEFT JOIN goods_receipts g ON g.organization_id = f.organization_id AND g.id = f.goods_receipt_id
+  WHERE f.organization_id = $2 AND (f.requisition_id = $1::uuid OR f.purchase_order_id = $1::uuid OR f.invoice_id = $1::uuid OR g.purchase_order_id = $1::uuid)
 )
 SELECT a.id, a.action, a.entity_type, a.entity_id, a.actor_id, u.display_name AS actor_name, a.created_at,
   COALESCE(a.after ->> 'step', '')::text AS step, COALESCE(a.after ->> 'decision', '')::text AS decision,
-  COALESCE(d.reason, a.after ->> 'reason', '')::text AS reason
+  COALESCE(d.reason, a.after ->> 'reason', '')::text AS reason, COALESCE(a.after ->> 'file_name', '')::text AS file_name
 FROM audit_logs a
 JOIN parts ON parts.id = a.entity_id
 LEFT JOIN users u ON u.id = a.actor_id
@@ -148,9 +152,10 @@ type TimelineRow struct {
 	Step       string
 	Decision   string
 	Reason     string
+	FileName   string
 }
 
-// The history of a document and of its approval tasks, receipts and payments. Only named
+// The history of a document and of its approval tasks, receipts, payments and files. Only named
 // fields leave the audit entries, never amounts. Missing texts are empty.
 func (q *Queries) Timeline(ctx context.Context, arg TimelineParams) ([]TimelineRow, error) {
 	rows, err := q.db.Query(ctx, timeline,
@@ -178,6 +183,7 @@ func (q *Queries) Timeline(ctx context.Context, arg TimelineParams) ([]TimelineR
 			&i.Step,
 			&i.Decision,
 			&i.Reason,
+			&i.FileName,
 		); err != nil {
 			return nil, err
 		}

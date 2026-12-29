@@ -151,7 +151,7 @@ func (d Document) id() uuid.UUID {
 func toEntry(e store.TimelineRow) openapi.TimelineEntry {
 	entry := openapi.TimelineEntry{
 		Id: e.ID, Action: e.Action, EntityType: e.EntityType, EntityId: e.EntityID, CreatedAt: e.CreatedAt,
-		Step: optional(e.Step), Reason: optional(e.Reason), Decision: (*openapi.TimelineEntryDecision)(optional(e.Decision)),
+		Step: optional(e.Step), Reason: optional(e.Reason), FileName: optional(e.FileName), Decision: (*openapi.TimelineEntryDecision)(optional(e.Decision)),
 	}
 	if e.ActorID != nil && e.ActorName != nil {
 		entry.Actor = &openapi.UserRef{Id: *e.ActorID, DisplayName: *e.ActorName}

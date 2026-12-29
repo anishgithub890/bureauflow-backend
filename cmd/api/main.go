@@ -12,6 +12,7 @@ import (
 	"bureauflow/internal/platform/mail"
 	"bureauflow/internal/platform/ratelimit"
 	"bureauflow/internal/platform/service"
+	"bureauflow/internal/platform/storage"
 )
 
 func main() { os.Exit(service.Main("api", os.Args[1:], register)) }
@@ -36,6 +37,7 @@ func register(ctx context.Context, rt service.Runtime) error {
 		Authenticator: identity.NewAuthenticator(ctx, cfg.Identity, rt.DB, rt.Logger),
 		Limiter:       ratelimit.New(redis, rt.Logger, time.Now),
 		Mailer:        mailer,
+		Files:         storage.New(cfg.Storage),
 		WebBaseURL:    strings.TrimRight(cfg.WebBaseURL, "/"),
 	})
 }

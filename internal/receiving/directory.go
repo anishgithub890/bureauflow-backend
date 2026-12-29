@@ -65,3 +65,10 @@ func changeAllocated(ctx context.Context, queries *store.Queries, organizationID
 	}
 	return nil
 }
+
+// RequireVisible returns not found unless the receipt exists. A non-nil assignedTo limits it
+// to that member's projects.
+func (Directory) RequireVisible(ctx context.Context, tx pgx.Tx, organizationID, id uuid.UUID, assignedTo *uuid.UUID) error {
+	_, err := load(ctx, tx, organizationID, id, assignedTo)
+	return err
+}

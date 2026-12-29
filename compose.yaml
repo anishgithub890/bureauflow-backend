@@ -87,6 +87,35 @@ services:
       timeout: 3s
       retries: 40
 
+  storage: # S3-compatible file storage; only its S3 port accepts connections from other containers
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    restart: unless-stopped
+    command: >-
+      server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/etc/seaweedfs/s3.json
+      -s3.allowedOrigins=http://localhost:3000 -master.volumeSizeLimitMB=1024 -master.telemetry=false
+    ports: ["127.0.0.1:${STORAGE_PORT:-8333}:8333"]
+    volumes: ["storage-data:/data"]
+    configs: [{ source: storage-keys, target: /etc/seaweedfs/s3.json }]
+    healthcheck: { test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"], interval: 3s, timeout: 3s, retries: 40 }
+
+  storage-setup: # creates the two buckets; harmless to repeat
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    network_mode: service:storage
+    entrypoint: ["sh", "/setup.sh"]
+    volumes: ["./infrastructure/docker/storage/create-buckets.sh:/setup.sh:ro"]
+    depends_on:
+      storage: { condition: service_healthy }
+
+  scanner: # ClamAV; needs about 1 GB of memory and updates its signatures by itself
+    image: clamav/clamav:1.5.5-debian-unprivileged@sha256:b3270869eb25ca2d1688186d10b6a5d0552bb7c675216eab7c41c5b1d3c8ae08
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment: # without these two it reports files that it could not look into as clean
+      CLAMD_CONF_AlertEncryptedDoc: "yes"
+      CLAMD_CONF_AlertExceedsMax: "yes"
+    volumes: ["scanner-signatures:/var/lib/clamav"]
+
   api:
     <<: *service
     command: ["/app/api"]
@@ -97,6 +126,9 @@ services:
       REDIS_URL: redis://redis:6379/0
       OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8081}/realms/bureauflow
       OIDC_KEYS_URL: http://keycloak:8080/realms/bureauflow/protocol/openid-connect/certs
+      STORAGE_ENDPOINT: http://localhost:${STORAGE_PORT:-8333} # as browsers see it; the API only signs URLs
+      STORAGE_ACCESS_KEY: api
+      STORAGE_SECRET_KEY: ${STORAGE_API_SECRET:?run make setup}
     ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
     healthcheck: { test: ["CMD", "/app/api", "healthcheck"], interval: 5s, timeout: 4s, retries: 5, start_period: 5s }
 
@@ -107,7 +139,23 @@ services:
       <<: *email
       DATABASE_URL: postgres://bf_worker:${BF_WORKER_PASSWORD}@postgres:5432/bureauflow?sslmode=disable
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      STORAGE_ENDPOINT: http://storage:8333
+      STORAGE_ACCESS_KEY: worker
+      STORAGE_SECRET_KEY: ${STORAGE_WORKER_SECRET:?run make setup}
+      SCANNER_ADDR: scanner:3310
     healthcheck: { test: ["CMD", "/app/worker", "healthcheck"], interval: 5s, timeout: 4s, retries: 5, start_period: 5s }
 
 volumes:
   postgres-data:
+  storage-data:
+  scanner-signatures:
+
+configs:
+  storage-keys: # each program gets only what it needs
+    content: |
+      {"identities": [
+        {"name": "api", "credentials": [{"accessKey": "api", "secretKey": "${STORAGE_API_SECRET:?run make setup}"}],
+         "actions": ["Write:quarantine", "Read:clean"]},
+        {"name": "worker", "credentials": [{"accessKey": "worker", "secretKey": "${STORAGE_WORKER_SECRET:?run make setup}"}],
+         "actions": ["Read:quarantine", "Write:quarantine", "Write:clean"]}
+      ]}

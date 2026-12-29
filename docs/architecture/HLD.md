@@ -16,10 +16,13 @@ flowchart LR
   API -.rate limits only.-> Redis[(Redis)]
   Worker[worker] -->|role bf_worker| PG
   Worker --> SMTP[SMTP / Mailpit]
+  Client -->|signed URLs| Files[(File storage)]
+  Worker --> Files
+  Worker --> Scanner[ClamAV]
   API & Worker --> OTel[Telemetry]
 ```
 
-Object storage and the malware scanner join in slice 6b ([ADR 0012](../adr/0012-attachments-after-scanning.md)).
+Files go directly between the browser and object storage, with short-lived URLs that the API signs. The worker checks each file with ClamAV before it can be downloaded ([ADR 0017](../adr/0017-file-storage-and-scanning.md)).
 
 ## 2. Request path
 
@@ -53,7 +56,7 @@ Code lives in `internal/<module>`. A module may use only the public interface of
 | payment | payment records | invoice, purchaseorder |
 | notification | notifications, email deliveries | consumes events only |
 | activity | comments; reads the timeline from the audit log | requisition, purchaseorder, invoice |
-| attachment (6b) | attachments | authorization |
+| attachment | attachments and the queue of files to check | requisition, purchaseorder, receiving, invoice |
 | audit | audit log | – |
 | reporting | nothing | read-only SQL across modules (the one exception) |
 
@@ -99,7 +102,8 @@ From slice 3 on, services return the generated API types. A replayed request mus
 | idempotency | Store and replay responses ([ADR 0009](../adr/0009-idempotency.md)) |
 | outbox | Append, claim, retry, dead-letter |
 | money | Fils and quantity types, rounding |
-| cache, telemetry, storage | Rate limits; logs, metrics, traces; object storage (slice 6b) |
+| cache, telemetry | Rate limits; logs, metrics, traces |
+| storage, scanner | Object storage; ClamAV |
 
 `idempotency` and `money` are additions to the specification's package list.
 
@@ -112,8 +116,8 @@ From slice 3 on, services return the generated API types. A replayed request mus
 | Keycloak down | Cached signing keys keep existing tokens working until they expire; no new logins |
 | SMTP down | Business actions unaffected; email retries |
 | Worker down | Business actions unaffected; outbox backlog alert fires |
-| File storage down (slice 6b) | Attachments return 503; everything else works |
-| Scanner down (slice 6b) | Uploads wait in quarantine; nothing is released unscanned |
+| File storage down | Uploads and downloads fail in the browser; files wait to be checked; the API is unaffected |
+| Scanner down | Uploads wait in quarantine; nothing is released unscanned |
 | Process killed mid-request | Transaction rolls back; client retries with the same idempotency key |
 
 ## 7. Sizing
