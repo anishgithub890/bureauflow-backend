@@ -1,0 +1,35 @@
+name: backend
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [lint, coverage, vuln, generate-check, scan]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: apps/backend/go.mod
+          cache-dependency-path: apps/backend/**/go.sum
+      - run: make ${{ matrix.target }}
+
+  start-from-clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: make dev
+      - run: curl --fail --silent --show-error http://127.0.0.1:8080/readyz
+      - if: failure()
+        run: docker compose logs

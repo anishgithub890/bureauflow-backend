@@ -1,0 +1,19 @@
+version: "2"
+linters:
+  enable: [bodyclose, depguard, errorlint, gosec, misspell, nilerr, noctx, sqlclosecheck, unconvert, unparam]
+  settings:
+    depguard:
+      rules:
+        platform-is-the-bottom-layer: # module rules are added with each module (HLD section 3)
+          files: ["**/internal/platform/**"]
+          deny:
+            - { pkg: bureauflow/tests, desc: application code must not depend on test helpers }
+            - { pkg: bureauflow/internal/openapi, desc: platform packages must not depend on the API contract }
+  exclusions:
+    generated: strict
+    rules:
+      - { path: _test\.go, linters: [noctx, gosec] }
+formatters:
+  enable: [gofmt, goimports]
+  settings:
+    goimports: { local-prefixes: [bureauflow] }

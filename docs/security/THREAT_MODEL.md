@@ -1,0 +1,48 @@
+# Threat Model
+
+Status: proposed design. Nothing here is implemented or tested yet; test IDs refer to the [test matrix](../architecture/TEST_MATRIX.md). Reviewed again at each slice.
+
+## What we protect
+1. Separation between tenants
+2. Budget, order, invoice and payment integrity
+3. Supplier prices and personal data
+4. Credentials and tokens
+5. The audit history
+
+## Who might attack
+An outsider; a user of another tenant; an insider trying to approve or pay their own request; a malicious supplier document; a compromised dependency or operator account.
+
+## Threats and controls
+
+| ID | Threat | Controls | Tests |
+|---|---|---|---|
+| T01 | Reading another tenant's data by guessing an ID | Membership check, forced RLS, tenant in foreign keys, 404 for hidden resources | FR02, FR15, N01 |
+| T02 | Tenant context leaking through a pooled connection | Context is transaction-local; missing context returns nothing | N02 |
+| T03 | Forged `X-Organization-Id` | Header only selects among verified memberships | N01 |
+| T04 | Raising one's own privileges | Nobody edits their own roles; fixed role permissions; last-admin rule | N03 |
+| T05 | Approving or paying one's own request | SOD1–SOD5 checked on each document | FR07, FR13, N04 |
+| T06 | One person using two accounts | Verified email per invitation; audit. **Not fully preventable** | – |
+| T07 | Overspending through simultaneous requests | Budget row lock and database check | FR06 |
+| T08 | Paying for the same goods twice | Allocation locks, quantity checks, unique supplier invoice number | FR11, FR12 |
+| T09 | Repeated request creates a second effect | Idempotency key and unique ledger source | FR05, FR13 |
+| T10 | Continued access after removal | Membership read from the database on every request | N05 |
+| T11 | Stolen or forged token | Signature, issuer, audience, expiry and type checks; short lifetime; BFF keeps tokens out of the browser | N06 |
+| T12 | Invitation stolen or guessed | Random 256-bit token, only its hash stored, single use, expiry, verified email match, one generic error | FR01 |
+| T13 | SQL injection | Parameterised queries through sqlc | N07 |
+| T14 | Rewriting history | No update or delete privilege on ledger, audit or decisions. **A database superuser still could** | N08 |
+| T15 | Secrets or personal data in logs | Allow-list of logged fields; database errors never returned | N09 |
+| T16 | Flooding or brute force | Rate limits, body limits, timeouts, page limits | N10 |
+| T17 | Malicious upload | No uploads until scanning exists (slice 6) | slice 6 |
+| T18 | CSRF and XSS | SameSite cookies, origin checks, output escaping in the BFF and UI | UI phase |
+| T19 | Server-side request forgery | The API fetches no user-supplied URL; Keycloak and SMTP hosts come from configuration | review |
+| T20 | Vulnerable dependency or image | Pinned versions; govulncheck and Trivy in CI | CI |
+| T21 | Misuse of the RLS-bypassing functions | Three functions, fixed `search_path`, minimal grants, review required | N02 |
+| T22 | Budget balance revealed to someone without access | The error shows only the shortfall unless the actor has `budget.read` | N11 |
+
+**T22 remainder:** a requester can still infer the balance from the shortfall and their own total. Hiding the shortfall would make the error much less useful, so this is accepted unless the owner disagrees.
+
+## Privileged operators
+Platform operators have no tenant access through the API. Whoever holds the database owner credentials can read everything. That access must be limited, logged by the host and covered in customer agreements.
+
+## Not claimed
+No UAE privacy, data residency, retention or VAT compliance is claimed. Qualified advice is needed before commercial use.
