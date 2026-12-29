@@ -1,6 +1,6 @@
 # Threat Model
 
-Status: controls T01–T04, T10–T13, T15, T16 and T20 are implemented for the slice 2 features; the rest is design. Nobody other than the author has reviewed them yet. Test IDs refer to the [test matrix](../architecture/TEST_MATRIX.md). Reviewed again at each slice.
+Status: controls T01–T04, T07, T09–T16, T20 and T22 are implemented for slices 1 to 3, and T05 for requisitions and budgets; the rest is design. Nobody other than the author has reviewed them yet. Test IDs refer to the [test matrix](../architecture/TEST_MATRIX.md). Reviewed again at each slice.
 
 ## What we protect
 1. Separation between tenants
@@ -36,10 +36,12 @@ An outsider; a user of another tenant; an insider trying to approve or pay their
 | T18 | CSRF and XSS | SameSite cookies, origin checks, output escaping in the BFF and UI | UI phase |
 | T19 | Server-side request forgery | The API fetches no user-supplied URL; Keycloak and SMTP hosts come from configuration | review |
 | T20 | Vulnerable dependency or image | Pinned versions; govulncheck and Trivy in CI | CI |
-| T21 | Misuse of the RLS-bypassing functions | Three functions (two exist so far), fixed `search_path`, minimal grants, review required | N02 |
+| T21 | Misuse of the RLS-bypassing functions | Three functions, fixed `search_path`, minimal grants, review required | N02 |
 | T22 | Budget balance revealed to someone without access | The error shows only the shortfall unless the actor has `budget.read` | N11 |
 
 **T22 remainder:** a requester can still infer the balance from the shortfall and their own total. Hiding the shortfall would make the error much less useful, so this is accepted unless the owner disagrees.
+
+**Amounts in the audit log:** a tenant admin cannot open requisitions or budgets, but has `audit.read`, and audit entries include amounts. An audit trail without amounts would be of little use, so this is accepted unless the owner disagrees.
 
 ## Privileged operators
 Platform operators have no tenant access through the API. Whoever holds the database owner credentials can read everything. That access must be limited, logged by the host and covered in customer agreements.

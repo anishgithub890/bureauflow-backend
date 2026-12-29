@@ -10,6 +10,7 @@ import (
 
 	"bureauflow/internal/auditlog"
 	"bureauflow/internal/authorization"
+	"bureauflow/internal/budget"
 	"bureauflow/internal/identity"
 	"bureauflow/internal/openapi"
 	"bureauflow/internal/organization"
@@ -19,6 +20,8 @@ import (
 	"bureauflow/internal/platform/httpserver"
 	"bureauflow/internal/platform/ratelimit"
 	"bureauflow/internal/project"
+	"bureauflow/internal/requisition"
+	"bureauflow/internal/workflow"
 )
 
 // BasePath prefixes every API route.
@@ -39,6 +42,9 @@ type (
 	organizationHandler = organization.Handler
 	projectHandler      struct{ *project.Handler }
 	auditHandler        struct{ *auditlog.Handler }
+	budgetHandler       struct{ *budget.Handler }
+	workflowHandler     struct{ *workflow.Handler }
+	requisitionHandler  struct{ *requisition.Handler }
 )
 
 // server implements openapi.StrictServerInterface with the handlers of each module.
@@ -46,6 +52,9 @@ type server struct {
 	*organizationHandler
 	projectHandler
 	auditHandler
+	budgetHandler
+	workflowHandler
+	requisitionHandler
 }
 
 // Mount adds the API routes to router.
@@ -63,9 +72,12 @@ func Mount(router chi.Router, deps Dependencies) error {
 	guard := authorization.NewGuard(deps.DB, organization.Memberships{})
 	handlers := server{
 		organizationHandler: organization.NewHandler(organization.NewService(
-			deps.DB, guard, deps.Mailer, project.Assignments{}, deps.WebBaseURL)),
-		projectHandler: projectHandler{project.NewHandler(project.NewService(guard, organization.Memberships{}))},
-		auditHandler:   auditHandler{auditlog.NewHandler(guard)},
+			deps.DB, guard, deps.Mailer, project.Assignments{}, workflow.Defaults{}, deps.WebBaseURL)),
+		projectHandler:     projectHandler{project.NewHandler(project.NewService(guard, organization.Memberships{}))},
+		auditHandler:       auditHandler{auditlog.NewHandler(guard)},
+		budgetHandler:      budgetHandler{budget.NewHandler(budget.NewService(guard))},
+		workflowHandler:    workflowHandler{workflow.NewHandler(workflow.NewService(guard, requisition.Approvals{}))},
+		requisitionHandler: requisitionHandler{requisition.NewHandler(requisition.NewService(guard))},
 	}
 	malformed := func(w http.ResponseWriter, r *http.Request, _ error) {
 		writeError(w, r, apperr.Malformed("The request could not be read."))

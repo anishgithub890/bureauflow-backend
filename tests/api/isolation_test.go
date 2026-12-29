@@ -25,6 +25,17 @@ func validBodies(id string) map[string]object {
 		"SetProjectMembers":  {"member_ids": []string{id}},
 		"CreateSite":         {"project_id": id, "name": "X"},
 		"CreateCostCategory": {"name": "X"},
+
+		"CreateBudget":            {"project_id": id, "cost_category_id": id},
+		"ProposeBudgetAdjustment": {"amount_minor": 100, "reason": "X"},
+		"RejectBudgetAdjustment":  {"reason": "X"},
+		"CreateRequisition":       requisitionBody(id, id, 100),
+		"UpdateRequisition":       {"version": 1},
+		"SubmitRequisition":       {"version": 1},
+		"CancelRequisition":       {"reason": "X"},
+		"PublishWorkflowVersion":  {"steps": []object{{"name": "X", "role": "project_manager"}}},
+		"ApproveTask":             {},
+		"RejectTask":              {"reason": "X"},
 	}
 }
 
@@ -84,7 +95,7 @@ func TestEveryTenantRouteIsClosedToOutsiders(t *testing.T) {
 			tested++
 		}
 	}
-	assert.GreaterOrEqual(t, tested, 13)
+	assert.GreaterOrEqual(t, tested, 32)
 }
 
 // FR02, N01: inside one's own tenant, another tenant's IDs behave as if they did not exist.
@@ -157,7 +168,7 @@ func tenantTables(t *testing.T, h *harness) []string {
 	require.NoError(t, err)
 	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(tables), 11)
+	require.GreaterOrEqual(t, len(tables), 26)
 	return tables
 }
 
@@ -186,6 +197,11 @@ func TestHistoryCannotBeRewritten(t *testing.T) {
 		"UPDATE audit_logs SET action = 'x'", "DELETE FROM audit_logs", "TRUNCATE audit_logs",
 		"DELETE FROM memberships", "UPDATE role_permissions SET scope = 'ORG'", "INSERT INTO permissions VALUES ('a.b')",
 		"UPDATE users SET email = 'x'",
+		"UPDATE budget_movements SET reserved_delta = 0", "DELETE FROM budget_movements",
+		"UPDATE approval_actions SET decision = 'APPROVED'", "DELETE FROM approval_actions",
+		"UPDATE budgets SET allocated_minor = 1", "UPDATE requisitions SET reserved_minor = 0",
+		"UPDATE requisition_lines SET unit_price_minor = 1", "DELETE FROM requisitions",
+		"UPDATE workflow_steps SET name = 'x'", "DELETE FROM idempotency_keys", "UPDATE outbox_events SET state = 'DEAD'",
 	} {
 		_, err := conn.Exec(ctx, sql)
 		assert.ErrorContains(t, err, "permission denied", sql)

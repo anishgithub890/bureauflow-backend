@@ -1,6 +1,6 @@
 # BureauFlow Documentation
 
-The architecture was approved on 2026-12-29. **Built so far: slices 1 (foundation) and 2 (identity, tenancy, projects).**
+The architecture was approved on 2026-12-29. **Built so far: slices 1 (foundation), 2 (identity, tenancy, projects) and 3 (budgets, requisitions, approvals).**
 
 | Read | For |
 |---|---|

@@ -128,17 +128,17 @@ A budget starts at zero. Its first allocation is an adjustment too, so there is 
 2. Lock the requisition. Check ownership, `DRAFT` and version.
 3. Check that the project is active, the requester is still assigned, there is at least one line, and an active budget exists for the project and category. Recalculate totals.
 4. Load the published policy. **Every** step must have at least one eligible approver other than the requester; otherwise return `no_eligible_approver` naming the step.
-5. Lock the budget and compare. If short, return `budget_exceeded` with the shortfall. The available amount is included only if the actor has `budget.read`.
-6. Assign the number and budget; set `IN_REVIEW`; insert `RESERVE`.
-7. Create the instance, first task and its candidate list.
+5. Create the instance, first task and its candidate list.
+6. Lock the budget and compare. If short, return `budget_exceeded` with the shortfall. The available amount is included only if the actor has `budget.read`.
+7. Assign the number and budget; set `IN_REVIEW`; insert `RESERVE`.
 8. Record `requisition.submitted`; store the response.
 
 ### Decide an approval task
 1. Claim the idempotency key. Find the subject; lock subject, instance, task.
 2. The task must be `PENDING`, or the result is `task_already_decided`.
-3. The actor must be in the candidate list **and** hold the permission now **and** not be the requester (or, for a PO, its creator).
+3. The actor must be in the candidate list **and** still hold the step's role with access to the project **and** not be the requester (or, for a PO, its creator).
 4. Insert the decision and update the task.
-5. If approved with steps left, create the next task. If approved on the last step, complete the instance and call `OnApproved`.
+5. If approved with steps left, create the next task. If nobody can decide that step any more, the approval fails with `no_eligible_approver` and the current task stays open, so nothing gets stuck. If approved on the last step, complete the instance and call `OnApproved`.
 6. If rejected, a reason is required; complete the instance and call `OnRejected`. For a requisition this releases the reservation first, then sets `REJECTED`.
 7. Record `approval.decided`.
 

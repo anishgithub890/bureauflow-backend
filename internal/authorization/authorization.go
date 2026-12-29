@@ -29,9 +29,18 @@ type Actor struct {
 	grants         map[Permission]Reach
 }
 
+// Can reports whether the actor holds the permission at any reach.
+func (a Actor) Can(permission Permission) bool {
+	_, ok := a.grants[permission]
+	return ok
+}
+
+// OwnOnly reports whether the permission covers nothing beyond the actor's own documents.
+func (a Actor) OwnOnly(permission Permission) bool { return a.grants[permission] == Own }
+
 // Require returns a forbidden error unless the actor holds the permission.
 func (a Actor) Require(permission Permission) error {
-	if _, ok := a.grants[permission]; !ok {
+	if !a.Can(permission) {
 		return apperr.Forbidden("Your roles do not allow this action.")
 	}
 	return nil

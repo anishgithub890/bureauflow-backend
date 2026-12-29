@@ -195,7 +195,17 @@ func (r response) list() []map[string]any {
 
 type object = map[string]any
 
+// call sends one request. Every POST gets a new idempotency key; use callWithKey to repeat one.
 func (h *harness) call(token, organization, method, path string, body any) response {
+	h.t.Helper()
+	key := ""
+	if method == http.MethodPost {
+		key = uuid.NewString()
+	}
+	return h.callWithKey(key, token, organization, method, path, body)
+}
+
+func (h *harness) callWithKey(key, token, organization, method, path string, body any) response {
 	h.t.Helper()
 	var payload io.Reader
 	if raw, ok := body.(string); ok {
@@ -208,6 +218,9 @@ func (h *harness) call(token, organization, method, path string, body any) respo
 	r := httptest.NewRequest(method, app.BasePath+path, payload)
 	if body != nil {
 		r.Header.Set("Content-Type", "application/json")
+	}
+	if key != "" {
+		r.Header.Set("Idempotency-Key", key)
 	}
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)

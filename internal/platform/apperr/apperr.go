@@ -18,6 +18,10 @@ type Error struct {
 	Code   string
 	Detail string
 	Fields []Field
+
+	// Amounts in fils that explain budget_exceeded. AvailableMinor is only for callers
+	// who may read the budget.
+	ShortfallMinor, AvailableMinor *int64
 }
 
 func (e *Error) Error() string { return e.Code + ": " + e.Detail }
@@ -55,6 +59,11 @@ func Malformed(detail string) *Error {
 // Invalid means one or more fields break a rule.
 func Invalid(fields ...Field) *Error {
 	return &Error{Status: http.StatusUnprocessableEntity, Code: "validation_failed", Fields: fields}
+}
+
+// Rule means the request is well-formed but a business rule refuses it.
+func Rule(code, detail string) *Error {
+	return &Error{Status: http.StatusUnprocessableEntity, Code: code, Detail: detail}
 }
 
 // RequiredText trims value and refuses text that is only spaces.

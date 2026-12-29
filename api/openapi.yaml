@@ -681,7 +681,14 @@ components:
       properties:
         version: { type: integer, minimum: 1 }
         project_id: { type: string, format: uuid }
-        site_id: { type: string, format: uuid, nullable: true }
+        site_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Send null to remove the site
+          x-go-type: nullable.Nullable[openapi_types.UUID] # tells null apart from absent
+          x-go-type-import: { path: github.com/oapi-codegen/nullable }
+          x-go-type-skip-optional-pointer: true
         cost_category_id: { type: string, format: uuid }
         required_date: { type: string, format: date }
         justification: { type: string, minLength: 1, maxLength: 2000 }

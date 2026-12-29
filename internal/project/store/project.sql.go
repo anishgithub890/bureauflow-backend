@@ -12,6 +12,22 @@ import (
 	"github.com/google/uuid"
 )
 
+const categoryIsActive = `-- name: CategoryIsActive :one
+SELECT EXISTS (SELECT 1 FROM cost_categories WHERE organization_id = $1 AND id = $2 AND is_active)
+`
+
+type CategoryIsActiveParams struct {
+	OrganizationID uuid.UUID
+	ID             uuid.UUID
+}
+
+func (q *Queries) CategoryIsActive(ctx context.Context, arg CategoryIsActiveParams) (bool, error) {
+	row := q.db.QueryRow(ctx, categoryIsActive, arg.OrganizationID, arg.ID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const deleteMemberAssignments = `-- name: DeleteMemberAssignments :exec
 DELETE FROM project_members WHERE organization_id = $1 AND membership_id = $2
 `
@@ -308,6 +324,28 @@ func (q *Queries) ProjectMemberIDs(ctx context.Context, arg ProjectMemberIDsPara
 	return items, nil
 }
 
+const projectStatus = `-- name: ProjectStatus :one
+SELECT p.status FROM projects p
+WHERE p.organization_id = $1 AND p.id = $2
+  AND ($3::uuid IS NULL OR EXISTS (
+    SELECT 1 FROM project_members pm WHERE pm.organization_id = p.organization_id
+      AND pm.project_id = p.id AND pm.membership_id = $3))
+`
+
+type ProjectStatusParams struct {
+	OrganizationID uuid.UUID
+	ID             uuid.UUID
+	AssignedTo     *uuid.UUID
+}
+
+// assigned_to requires that member to be assigned; NULL accepts any project.
+func (q *Queries) ProjectStatus(ctx context.Context, arg ProjectStatusParams) (string, error) {
+	row := q.db.QueryRow(ctx, projectStatus, arg.OrganizationID, arg.ID, arg.AssignedTo)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const projectVisible = `-- name: ProjectVisible :one
 SELECT EXISTS (
   SELECT 1 FROM projects p WHERE p.organization_id = $1 AND p.id = $2
@@ -324,6 +362,23 @@ type ProjectVisibleParams struct {
 
 func (q *Queries) ProjectVisible(ctx context.Context, arg ProjectVisibleParams) (bool, error) {
 	row := q.db.QueryRow(ctx, projectVisible, arg.OrganizationID, arg.ID, arg.AssignedTo)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const siteBelongsTo = `-- name: SiteBelongsTo :one
+SELECT EXISTS (SELECT 1 FROM sites WHERE organization_id = $1 AND project_id = $2 AND id = $3)
+`
+
+type SiteBelongsToParams struct {
+	OrganizationID uuid.UUID
+	ProjectID      uuid.UUID
+	ID             uuid.UUID
+}
+
+func (q *Queries) SiteBelongsTo(ctx context.Context, arg SiteBelongsToParams) (bool, error) {
+	row := q.db.QueryRow(ctx, siteBelongsTo, arg.OrganizationID, arg.ProjectID, arg.ID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

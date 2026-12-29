@@ -98,6 +98,15 @@ func (db *DB) InUserTx(ctx context.Context, userID uuid.UUID, fn TxFunc) error {
 	return db.retry(ctx, func() error { return db.run(ctx, Scope{UserID: userID}, fn) })
 }
 
+// InSystemTx runs fn for one tenant on behalf of the system rather than a user. Only
+// background work uses it.
+func (db *DB) InSystemTx(ctx context.Context, organizationID uuid.UUID, fn TxFunc) error {
+	if organizationID == uuid.Nil {
+		return ErrMissingScope
+	}
+	return db.retry(ctx, func() error { return db.run(ctx, Scope{OrganizationID: organizationID}, fn) })
+}
+
 // InAnonymousTx runs fn before the user is known. No tenant data is visible, so it is
 // useful only for calling the reviewed lookup functions.
 func (db *DB) InAnonymousTx(ctx context.Context, fn TxFunc) error {

@@ -8,7 +8,33 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type ApprovalAction struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	ApprovalTaskID uuid.UUID
+	Decision       string
+	Reason         *string
+	ActorID        uuid.UUID
+	CreatedAt      time.Time
+}
+
+type ApprovalTask struct {
+	ID                 uuid.UUID
+	OrganizationID     uuid.UUID
+	WorkflowInstanceID uuid.UUID
+	WorkflowStepID     uuid.UUID
+	State              string
+	CreatedAt          time.Time
+}
+
+type ApprovalTaskCandidate struct {
+	OrganizationID uuid.UUID
+	ApprovalTaskID uuid.UUID
+	MembershipID   uuid.UUID
+}
 
 type AuditLog struct {
 	ID             uuid.UUID
@@ -23,11 +49,74 @@ type AuditLog struct {
 	CreatedAt      time.Time
 }
 
+type Budget struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	ProjectID      uuid.UUID
+	CostCategoryID uuid.UUID
+	Currency       string
+	AllocatedMinor int64
+	ReservedMinor  int64
+	CommittedMinor int64
+	SpentMinor     int64
+	IsActive       bool
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type BudgetAdjustment struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	BudgetID       uuid.UUID
+	AmountMinor    int64
+	Reason         string
+	State          string
+	ProposedBy     uuid.UUID
+	DecidedBy      *uuid.UUID
+	DecisionReason *string
+	DecidedAt      *time.Time
+	CreatedAt      time.Time
+}
+
+type BudgetMovement struct {
+	ID             uuid.UUID
+	Seq            *int64
+	OrganizationID uuid.UUID
+	BudgetID       uuid.UUID
+	MovementType   string
+	SourceType     string
+	SourceID       uuid.UUID
+	RequisitionID  *uuid.UUID
+	AllocatedDelta int64
+	ReservedDelta  int64
+	CommittedDelta int64
+	SpentDelta     int64
+	ActorID        uuid.UUID
+	CreatedAt      time.Time
+}
+
 type CostCategory struct {
 	ID             uuid.UUID
 	OrganizationID uuid.UUID
 	Name           string
 	IsActive       bool
+}
+
+type DocumentCounter struct {
+	OrganizationID uuid.UUID
+	DocumentType   string
+	Year           int16
+	LastValue      int64
+}
+
+type IdempotencyKey struct {
+	OrganizationID uuid.UUID
+	ActorID        uuid.UUID
+	Operation      string
+	Key            string
+	RequestHash    []byte
+	Response       []byte
+	CreatedAt      time.Time
 }
 
 type Invitation struct {
@@ -75,6 +164,22 @@ type Organization struct {
 	UpdatedAt       time.Time
 }
 
+type OutboxEvent struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	EventType      string
+	AggregateID    uuid.UUID
+	Payload        []byte
+	CorrelationID  string
+	State          string
+	Attempts       int16
+	AvailableAt    time.Time
+	LeaseToken     *uuid.UUID
+	LastError      *string
+	CreatedAt      time.Time
+	ProcessedAt    *time.Time
+}
+
 type Permission struct {
 	Key string
 }
@@ -95,6 +200,44 @@ type ProjectMember struct {
 	ProjectID      uuid.UUID
 	MembershipID   uuid.UUID
 	CreatedAt      time.Time
+}
+
+type Requisition struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	Number         *string
+	ProjectID      uuid.UUID
+	SiteID         *uuid.UUID
+	CostCategoryID uuid.UUID
+	BudgetID       *uuid.UUID
+	RequesterID    uuid.UUID
+	State          string
+	RequiredDate   time.Time
+	Justification  string
+	Currency       string
+	NetMinor       int64
+	TaxMinor       int64
+	GrossMinor     int64
+	ReservedMinor  int64
+	SubmittedAt    *time.Time
+	Version        int32
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type RequisitionLine struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	RequisitionID  uuid.UUID
+	Position       int16
+	Description    string
+	Unit           string
+	Quantity       pgtype.Numeric
+	UnitPriceMinor int64
+	TaxRateBps     int32
+	NetMinor       int64
+	TaxMinor       int64
+	GrossMinor     int64
 }
 
 type Role struct {
@@ -129,4 +272,38 @@ type User struct {
 	DisplayName   string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+}
+
+type Workflow struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	SubjectType    string
+}
+
+type WorkflowInstance struct {
+	ID                uuid.UUID
+	OrganizationID    uuid.UUID
+	WorkflowVersionID uuid.UUID
+	RequisitionID     uuid.UUID
+	State             string
+	CreatedAt         time.Time
+	CompletedAt       *time.Time
+}
+
+type WorkflowStep struct {
+	ID                uuid.UUID
+	OrganizationID    uuid.UUID
+	WorkflowVersionID uuid.UUID
+	Position          int16
+	Name              string
+	RoleID            uuid.UUID
+}
+
+type WorkflowVersion struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	WorkflowID     uuid.UUID
+	Version        int32
+	CreatedBy      *uuid.UUID
+	PublishedAt    *time.Time
 }

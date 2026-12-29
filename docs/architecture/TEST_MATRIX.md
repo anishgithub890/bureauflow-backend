@@ -1,6 +1,6 @@
 # Requirements-to-Tests Matrix
 
-Status: slices 1 and 2 have tests: FR01, FR02, N01–N03, N05–N07, N09, N10, and the audit part of N08. FR15 is checked for every route that exists so far. Everything else is planned. Mark a row done only with a passing CI run.
+Status: slices 1 to 3 have tests: FR01–FR07, N01–N03, N05–N11, SOD1 and SOD5 of N04, and the worker part of FR16. FR15 is checked for every route that exists so far. Of the property tests, the first and last exist. Everything else is planned. Mark a row done only with a passing CI run.
 
 Integration tests use real PostgreSQL through Testcontainers and connect as `bf_app` or `bf_worker`, never as the owner, so RLS and grants are really exercised.
 

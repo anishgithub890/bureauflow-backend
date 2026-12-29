@@ -2,7 +2,7 @@
 
 Procurement control for small companies: from request to resolution. This repository holds the Go API and worker, and the API contract the frontend will be generated from. It is under construction; see the [documentation](docs/README.md) and the [specification](BureauFlow_v2_Master_Specification.md).
 
-**Status:** foundation, identity and tenancy. You can create organizations, invite members, assign roles and manage projects, sites and cost categories. Budgets, requisitions and approvals come next.
+**Status:** all endpoints in the current API contract work. You can create organizations, invite members, assign roles, manage projects, set budgets that need two people, and raise purchase requisitions that reserve budget and go through approval. Suppliers, quotations and purchase orders come next.
 
 ## Start
 You need Docker, Make and OpenSSL. Development also needs the Go version in `go.mod`.
@@ -36,7 +36,7 @@ Run `make` to list all commands. Before pushing: `make lint coverage vuln genera
 | `cmd` | `api`, `worker` and `migrate` programs |
 | `internal/<module>` | One folder per business module; `store` inside it is generated from `queries` |
 | `internal/app` | Connects the modules into one API |
-| `internal/platform` | Configuration, database, HTTP, email, rate limits |
+| `internal/platform` | Configuration, database, HTTP, email, rate limits, money, idempotency, events |
 | `queries` | SQL queries, one file per module |
 | `tests` | All tests, one folder per package, plus the `dbtest` helper |
 | `migrations` | Database changes, in order; never edit one that has been released |

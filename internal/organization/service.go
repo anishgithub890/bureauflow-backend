@@ -37,6 +37,11 @@ type RevocationHook interface {
 	OnMemberRevoked(ctx context.Context, tx pgx.Tx, organizationID, membershipID uuid.UUID) error
 }
 
+// TenantSeeder lets another module prepare a new organization.
+type TenantSeeder interface {
+	SeedTenant(ctx context.Context, tx pgx.Tx, scope database.Scope) error
+}
+
 // Organization is a tenant.
 type Organization struct {
 	ID         uuid.UUID
@@ -55,12 +60,13 @@ type Service struct {
 	guard      *authorization.Guard
 	mailer     Mailer
 	onRevoked  RevocationHook
+	seeder     TenantSeeder
 	webBaseURL string
 }
 
 // NewService returns a Service. webBaseURL is where invitation links point.
-func NewService(db *database.DB, guard *authorization.Guard, mailer Mailer, onRevoked RevocationHook, webBaseURL string) *Service {
-	return &Service{db: db, guard: guard, mailer: mailer, onRevoked: onRevoked, webBaseURL: webBaseURL}
+func NewService(db *database.DB, guard *authorization.Guard, mailer Mailer, onRevoked RevocationHook, seeder TenantSeeder, webBaseURL string) *Service {
+	return &Service{db: db, guard: guard, mailer: mailer, onRevoked: onRevoked, seeder: seeder, webBaseURL: webBaseURL}
 }
 
 // Mine lists the organizations a user can act in.
@@ -118,6 +124,9 @@ func (s *Service) Create(ctx context.Context, principal identity.Principal, name
 		}
 		admin := []authorization.Role{authorization.TenantAdmin}
 		if err := authorization.SetRoles(ctx, tx, created.ID, membershipID, principal.UserID, admin); err != nil {
+			return err
+		}
+		if err := s.seeder.SeedTenant(ctx, tx, principal.Scope(created.ID)); err != nil {
 			return err
 		}
 		return audit.Record(ctx, tx, audit.Entry{

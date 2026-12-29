@@ -5,68 +5,77 @@ sql:
     queries: queries/identity.sql
     gen:
       go:
-        package: store
+        <<: &shared
+          package: store
+          sql_package: pgx/v5
+          emit_pointers_for_null_types: true
+          overrides:
+            - { db_type: uuid, go_type: { import: github.com/google/uuid, type: UUID } }
+            - { db_type: uuid, nullable: true, go_type: { import: github.com/google/uuid, type: UUID, pointer: true } }
+            - { db_type: timestamptz, go_type: time.Time }
+            - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
+            - { db_type: date, go_type: time.Time }
         out: internal/identity/store
-        sql_package: pgx/v5
-        emit_pointers_for_null_types: true
-        overrides:
-          - { db_type: uuid, go_type: { import: github.com/google/uuid, type: UUID } }
-          - { db_type: uuid, nullable: true, go_type: { import: github.com/google/uuid, type: UUID, pointer: true } }
-          - { db_type: timestamptz, go_type: time.Time }
-          - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
   - engine: postgresql
     schema: [queries/bootstrap, migrations]
     queries: queries/authorization.sql
     gen:
       go:
-        package: store
+        <<: *shared
         out: internal/authorization/store
-        sql_package: pgx/v5
-        emit_pointers_for_null_types: true
-        overrides:
-          - { db_type: uuid, go_type: { import: github.com/google/uuid, type: UUID } }
-          - { db_type: uuid, nullable: true, go_type: { import: github.com/google/uuid, type: UUID, pointer: true } }
-          - { db_type: timestamptz, go_type: time.Time }
-          - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
   - engine: postgresql
     schema: [queries/bootstrap, migrations]
     queries: queries/organization.sql
     gen:
       go:
-        package: store
+        <<: *shared
         out: internal/organization/store
-        sql_package: pgx/v5
-        emit_pointers_for_null_types: true
-        overrides:
-          - { db_type: uuid, go_type: { import: github.com/google/uuid, type: UUID } }
-          - { db_type: uuid, nullable: true, go_type: { import: github.com/google/uuid, type: UUID, pointer: true } }
-          - { db_type: timestamptz, go_type: time.Time }
-          - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
   - engine: postgresql
     schema: [queries/bootstrap, migrations]
     queries: queries/project.sql
     gen:
       go:
-        package: store
+        <<: *shared
         out: internal/project/store
-        sql_package: pgx/v5
-        emit_pointers_for_null_types: true
-        overrides:
-          - { db_type: uuid, go_type: { import: github.com/google/uuid, type: UUID } }
-          - { db_type: uuid, nullable: true, go_type: { import: github.com/google/uuid, type: UUID, pointer: true } }
-          - { db_type: timestamptz, go_type: time.Time }
-          - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
   - engine: postgresql
     schema: [queries/bootstrap, migrations]
     queries: queries/audit.sql
     gen:
       go:
-        package: store
+        <<: *shared
         out: internal/audit/store
-        sql_package: pgx/v5
-        emit_pointers_for_null_types: true
-        overrides:
-          - { db_type: uuid, go_type: { import: github.com/google/uuid, type: UUID } }
-          - { db_type: uuid, nullable: true, go_type: { import: github.com/google/uuid, type: UUID, pointer: true } }
-          - { db_type: timestamptz, go_type: time.Time }
-          - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/budget.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/budget/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/workflow.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/workflow/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/requisition.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/requisition/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/idempotency.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/platform/idempotency/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/outbox.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/platform/outbox/store

@@ -25,7 +25,9 @@ type Problem struct {
 	Detail  string `json:"detail,omitempty"`
 	TraceID string `json:"trace_id"`
 
-	Errors []apperr.Field `json:"errors,omitempty"`
+	Errors         []apperr.Field `json:"errors,omitempty"`
+	ShortfallMinor *int64         `json:"shortfall_minor,omitempty"`
+	AvailableMinor *int64         `json:"available_minor,omitempty"`
 }
 
 // WriteProblem sends an error response. Never pass internal error text as detail.
@@ -74,6 +76,8 @@ func writeProblem(w http.ResponseWriter, r *http.Request, e *apperr.Error) {
 		Detail:  e.Detail,
 		TraceID: TraceID(r.Context()),
 		Errors:  e.Fields,
+
+		ShortfallMinor: e.ShortfallMinor, AvailableMinor: e.AvailableMinor,
 	})
 	if err != nil {
 		slog.WarnContext(r.Context(), "write error response", "error", err)

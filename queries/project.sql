@@ -49,3 +49,17 @@ INSERT INTO cost_categories (id, organization_id, name) VALUES (@id, @organizati
 
 -- name: ListCostCategories :many
 SELECT id, name, is_active FROM cost_categories WHERE organization_id = @organization_id ORDER BY name, id;
+
+-- name: ProjectStatus :one
+-- assigned_to requires that member to be assigned; NULL accepts any project.
+SELECT p.status FROM projects p
+WHERE p.organization_id = @organization_id AND p.id = @id
+  AND (sqlc.narg(assigned_to)::uuid IS NULL OR EXISTS (
+    SELECT 1 FROM project_members pm WHERE pm.organization_id = p.organization_id
+      AND pm.project_id = p.id AND pm.membership_id = sqlc.narg(assigned_to)));
+
+-- name: CategoryIsActive :one
+SELECT EXISTS (SELECT 1 FROM cost_categories WHERE organization_id = @organization_id AND id = @id AND is_active);
+
+-- name: SiteBelongsTo :one
+SELECT EXISTS (SELECT 1 FROM sites WHERE organization_id = @organization_id AND project_id = @project_id AND id = @id);

@@ -12,10 +12,20 @@ type Permission string
 // Permissions used so far. The catalogue below already grants those of later slices, so
 // existing tenants will not need a data migration.
 const (
-	MemberManage  Permission = "member.manage"
-	ProjectManage Permission = "project.manage"
-	ProjectRead   Permission = "project.read"
-	AuditRead     Permission = "audit.read"
+	MemberManage      Permission = "member.manage"
+	ProjectManage     Permission = "project.manage"
+	ProjectRead       Permission = "project.read"
+	AuditRead         Permission = "audit.read"
+	WorkflowManage    Permission = "workflow.manage"
+	BudgetRead        Permission = "budget.read"
+	BudgetAdjust      Permission = "budget.adjust"
+	BudgetCreate      Permission = "budget.create"
+	BudgetApprove     Permission = "budget.approve"
+	RequisitionCreate Permission = "requisition.create"
+	RequisitionSubmit Permission = "requisition.submit"
+	RequisitionCancel Permission = "requisition.cancel"
+	RequisitionRead   Permission = "requisition.read"
+	ApprovalDecide    Permission = "approval.decide"
 )
 
 // Reach is how far a permission extends.
@@ -49,32 +59,32 @@ const (
 func Catalogue() map[Role]map[Permission]Reach {
 	return map[Role]map[Permission]Reach{
 		TenantAdmin: {
-			MemberManage: Org, "workflow.manage": Org, ProjectManage: Org, ProjectRead: Org, AuditRead: Org,
+			MemberManage: Org, WorkflowManage: Org, ProjectManage: Org, ProjectRead: Org, AuditRead: Org,
 		},
 		Requester: {
-			ProjectRead: Project, "requisition.create": Own, "requisition.submit": Own,
-			"requisition.cancel": Own, "requisition.read": Own,
+			ProjectRead: Project, RequisitionCreate: Own, RequisitionSubmit: Own,
+			RequisitionCancel: Own, RequisitionRead: Own,
 		},
 		ProjectManager: {
-			ProjectRead: Project, "budget.read": Project, "budget.adjust": Project,
-			"requisition.create": Own, "requisition.submit": Own, "requisition.cancel": Own,
-			"requisition.read": Project, "approval.decide": Project, "po.read": Project,
+			ProjectRead: Project, BudgetRead: Project, BudgetAdjust: Project,
+			RequisitionCreate: Own, RequisitionSubmit: Own, RequisitionCancel: Own,
+			RequisitionRead: Project, ApprovalDecide: Project, "po.read": Project,
 		},
 		ProcurementOfficer: {
-			ProjectRead: Org, "requisition.read": Org, "supplier.manage": Org, "quotation.manage": Org,
+			ProjectRead: Org, RequisitionRead: Org, "supplier.manage": Org, "quotation.manage": Org,
 			"po.manage": Org, "po.issue": Org, "po.read": Org, "invoice.read": Org,
 		},
 		Receiver: {ProjectRead: Project, "po.read": Project, "receipt.post": Project},
 		FinanceApprover: {
-			ProjectRead: Org, "budget.read": Org, "budget.adjust": Org, "budget.create": Org, "budget.approve": Org,
-			"requisition.read": Org, "approval.decide": Org, "po.read": Org,
+			ProjectRead: Org, BudgetRead: Org, BudgetAdjust: Org, BudgetCreate: Org, BudgetApprove: Org,
+			RequisitionRead: Org, ApprovalDecide: Org, "po.read": Org,
 			"invoice.enter": Org, "invoice.read": Org, "invoice.authorize": Org,
 		},
 		PaymentRecorder: {
 			ProjectRead: Org, "po.read": Org, "invoice.enter": Org, "invoice.read": Org, "payment.record": Org,
 		},
 		Auditor: {
-			ProjectRead: Org, "budget.read": Org, "requisition.read": Org, "po.read": Org,
+			ProjectRead: Org, BudgetRead: Org, RequisitionRead: Org, "po.read": Org,
 			"invoice.read": Org, AuditRead: Org,
 		},
 	}

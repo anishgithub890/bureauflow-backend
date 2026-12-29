@@ -1,8 +1,6 @@
 # Database Design
 
-Status: approved 2026-12-29. The tables for slices 2 and 3 are exact and live in [`schema/01_core.sql`](schema/01_core.sql), with roles in [`schema/00_roles.sql`](schema/00_roles.sql). Later tables are outlined in section 6 and finalised just before each slice.
-
-These files are a reference. Slice work turns them into Goose migrations, which are the truth once written: `migrations/00002_identity_tenancy_projects.sql` implements slice 2.
+Status: approved 2026-12-29. The files in [`migrations`](../../migrations) are the truth for slices 1 to 3. Later tables are outlined in section 6 and finalised just before each slice.
 
 ## 1. Conventions
 
@@ -50,9 +48,7 @@ Go still validates first, to give useful error messages. The database is the bac
 
 ## 5. What was checked
 
-The reference SQL was run in PGlite (PostgreSQL 19 compiled to WebAssembly), with 32 checks covering section 4, tenant isolation and grants. All passed.
-
-**Not covered:** PGlite has a single connection, so locking under real concurrency is unproven. That is the first integration test in slice 3 (FR05–FR07), against real PostgreSQL. The PostgreSQL version is pinned in slice 1.
+The tests run against the pinned PostgreSQL version and connect with the same roles as the services. They cover sections 3 and 4, simultaneous submissions and decisions (FR05–FR07), and upgrading a database that already holds organizations.
 
 ## 6. Later tables (outline)
 
@@ -84,5 +80,5 @@ The quantity checks make FR10 and FR12 hold in the database, not only in Go.
 ## 7. Operations
 
 - Migrations run as a separate job, never at API start-up.
-- A daily job re-sums the ledger against cached totals and alerts on any difference.
-- Idempotency keys are deleted after 7 days; processed outbox rows after 30.
+- Planned for slice 7: a daily job re-sums the ledger against cached totals and alerts on any difference.
+- The worker deletes idempotency keys after 7 days and processed outbox rows after 30. Dead events stay until someone looks at them.
