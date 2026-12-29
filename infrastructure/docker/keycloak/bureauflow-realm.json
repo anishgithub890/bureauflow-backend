@@ -4,6 +4,7 @@
   "loginTheme": "bureauflow",
   "sslRequired": "external",
   "registrationAllowed": true,
+  "resetPasswordAllowed": true,
   "verifyEmail": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
