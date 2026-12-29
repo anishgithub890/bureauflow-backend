@@ -1,6 +1,6 @@
 # Low-Level Design: States, Transactions, Rules
 
-Status: approved 2026-12-29. Slices 2 and 3 are detailed; slices 4 and 5 fix the state machines and money movements, with exact schemas to follow.
+Status: slices 1 to 3 are approved and built. The details for slices 4 to 7 are proposed (2026-12-29). Endpoints are listed in the [API plan](API_PLAN.md), tables in the [database design](DATABASE_DESIGN.md).
 
 ## 1. Lock order
 
@@ -50,10 +50,11 @@ stateDiagram-v2
   ISSUED --> RECEIVED
   PARTIALLY_RECEIVED --> RECEIVED: rest received or short-closed
   RECEIVED --> CLOSED
+  CLOSED --> RECEIVED: payment reversed
   DRAFT --> CANCELLED
   PENDING_APPROVAL --> CANCELLED
   APPROVED --> CANCELLED
-  ISSUED --> CANCELLED: no posted receipt
+  ISSUED --> CANCELLED: no posted receipt or open invoice
 ```
 A receipt reversal may move `RECEIVED` or `PARTIALLY_RECEIVED` back, based on what remains accepted. `PENDING_APPROVAL` and `APPROVED` are additions ([ADR 0011](../adr/0011-document-lifecycles.md)).
 
@@ -74,8 +75,12 @@ stateDiagram-v2
   MATCH_PENDING --> VOIDED
   MATCHED --> VOIDED
   EXCEPTION --> VOIDED
+  AUTHORIZED --> REVERSED: nothing paid
+  PARTIALLY_PAID --> AUTHORIZED: payment reversed
+  PAID --> PARTIALLY_PAID: payment reversed
+  PAID --> AUTHORIZED: payment reversed
 ```
-Matching is synchronous. A stored `MATCH_PENDING` means an earlier result is out of date.
+Matching is synchronous. A stored `MATCH_PENDING` means an earlier result is out of date: the invoice was edited, or a receipt or another invoice of the same order changed what is available.
 
 ### Others
 - Approval task: `PENDING → APPROVED | REJECTED | CANCELLED`
@@ -101,12 +106,17 @@ Available = allocated − reserved − committed − spent.
 | Requisition rejected or cancelled | RELEASE_RESERVATION | requisition | reserved − all remaining |
 | PO issued | COMMIT | PO | reserved − all remaining, committed + PO gross |
 | Issued PO cancelled | RELEASE_COMMITMENT | PO | committed − all |
-| PO short-closed | RELEASE_COMMITMENT | PO (`SHORT_CLOSE`) | committed − value of undelivered quantity |
+| PO short-closed | RELEASE_COMMITMENT | short-close record | committed − all except the value of goods accepted but not invoiced |
 | Invoice authorized | RECOGNIZE | invoice | committed − c, spent + invoice gross |
+| Authorized invoice reversed | REVERSE_RECOGNITION | invoice | the exact opposite of its RECOGNIZE |
 | Payment recorded | none | – | – |
 
 - A cheaper quote keeps its full reservation until issue; `COMMIT` then frees the excess.
-- `c` is the invoice gross, limited to the line's remaining commitment. When a line becomes fully invoiced, all its remaining commitment is released. This absorbs the few fils that rounding partial invoices can produce.
+- `c` is added up per line. For each line it is the invoiced gross, limited to the line's remaining commitment. If the quantity still to be invoiced is worth 0 fils, including when none is left, `c` is all of the remaining commitment.
+- `c` can be 0 when rounding of earlier partial invoices used up the commitment. The ledger must accept that, so slice 5 relaxes the rule for `RECOGNIZE` from `committed_delta < 0` to `<= 0`.
+- Rounding can make partial invoices a few fils higher than the order. That difference needs available budget; without it, authorization returns `budget_exceeded` and finance adds a small adjustment.
+
+These rules were simulated with 4.3 million random histories of receipts, invoices, reversals and short-closes. Every order ended with no commitment and could be closed; the largest rounding excess was 6 fils. Slice 5 repeats this as a test against the real code.
 
 ### Worked example (matches the specification)
 AED 100,000 allocated, 65,000 spent, 20,000 committed leaves 15,000. An AED 18,000 request is refused, with a shortfall of AED 3,000 in the error.
@@ -147,26 +157,50 @@ If staff changes leave a task without a usable approver, a tenant admin rebuilds
 ### Cancel a requisition
 Lock requisition, instance, task, budget. Refuse if a live PO exists. Cancel the task and instance, release the remaining reservation, set `CANCELLED`, record.
 
+### Record a quotation (slice 4)
+The requisition must be `APPROVED` and the supplier active. A recorded quote has a price for every requisition line, with the same quantity and unit, plus up to five charges ([ADR 0016](../adr/0016-delivery-charges.md)). Recording fixes it; a correction is a new quote.
+
 ### Select a quotation (slice 4)
-Requires an `APPROVED` requisition, no live PO, a quote covering every line, and a reason. Insert the selection. If its gross exceeds the reservation, reserve the difference or fail. The PO's final approval is the finance review of a higher price.
+1. Lock requisition, quotation, budget. The requisition must be `APPROVED` with no live PO.
+2. The quote must be `RECORDED` or `NOT_SELECTED` and not past its validity date. A reason is always required, whether or not it is the cheapest.
+3. Insert the selection and swap the states of the old and new quote.
+4. If its gross exceeds what the requisition has reserved, reserve the difference (source: the selection) or fail with `budget_exceeded`. A cheaper quote changes nothing yet.
+5. Record `quotation.selected`.
+
+The PO's final approval is the finance review of a higher price.
+
+### Create and submit a PO (slice 4)
+Creating locks the requisition, requires a selected quote and no live PO, and copies the quote's lines. Lines can never be edited; to change them, cancel the draft and select another quote. Submitting starts the `PURCHASE_ORDER` policy. The requester, the person who selected the quote and the PO's creator are all excluded as approvers. A rejection returns the PO to `DRAFT`, and submitting again starts a new approval.
 
 ### Issue a PO (slice 4)
-Requires `APPROVED`. Lock requisition, PO, budget. Assign the number, insert `COMMIT`, set the PO to `ISSUED` and the requisition to `ORDERED`, record `po.issued`.
+Requires `APPROVED`. Lock requisition, PO, budget. Assign the number (`PO-2027-000042`), copy the supplier's and the organization's printed details onto the PO, insert `COMMIT`, set the PO to `ISSUED` and the requisition to `ORDERED`, record `po.issued`. The web app prints the PO from this fixed copy, so later changes to the supplier never alter an issued order.
+
+### Cancel a PO (slice 4)
+Before issue: cancel any running approval; the requisition keeps its reservation. After issue: only while no receipt is posted and no invoice is open (void it first); release the whole commitment. A requisition cannot be cancelled while it has a live PO.
 
 ### Post or reverse a receipt (slice 5)
-Lock the PO and lines. Accepted plus short-closed quantity cannot exceed the order. Update counters and PO state. A reversal is refused if any of the receipt's quantity is allocated to an invoice.
+Lock the PO and its lines by ID. Accepted plus short-closed quantity cannot exceed the order; rejected quantity needs a reason and does not count. Update counters and PO state, and mark finished matches of this order as out of date. A reversal is refused if any of the receipt's quantity is allocated to an invoice.
+
+### Short-close a PO (slice 5)
+Allowed in `ISSUED` or `PARTIALLY_RECEIVED` once something has been accepted; otherwise cancel instead. It ends delivery of everything outstanding on all lines. For each line, keep the value of goods accepted but not yet invoiced, limited to the remaining commitment, and release the rest. The PO becomes `RECEIVED`.
+
+### Enter an invoice (slice 5)
+The PO must be issued and not cancelled. The supplier comes from the PO. The supplier's invoice number is compared after removing spaces and ignoring case, and is unique per supplier unless the invoice was voided or reversed. Two softer signs only produce a warning, `possible_duplicate`: a number that differs only in punctuation, or the same supplier, date and total. Only the person who entered an invoice may edit it, so there is always one clear answer for SOD3.
 
 ### Authorize an invoice (slice 5)
 1. Lock PO, lines, receipt lines, invoice, budget.
 2. The actor must not have entered the invoice.
 3. **Run the match again** under these locks. If it fails, commit the `EXCEPTION` result and return `match_failed`.
-4. Allocate receipt lines, oldest first; raise `invoiced_qty`; insert `RECOGNIZE`; set `AUTHORIZED`; record.
+4. Allocate receipt lines, oldest first; raise `invoiced_qty`; insert `RECOGNIZE`; set `AUTHORIZED`; mark other matches of this order as out of date; record `invoice.authorized`.
 
-### Record a payment (slice 5)
-Lock the invoice. The recorder must not be its authorizer. Paid total cannot exceed the invoice gross. No budget movement.
+### Reverse an authorized invoice (slice 5)
+Same locks. Nothing may be paid. Remove its allocations from the receipt lines, lower `invoiced_qty`, insert `REVERSE_RECOGNITION`, restore each line's commitment, set `REVERSED`, record.
+
+### Record or reverse a payment (slice 5)
+Lock PO, then invoice. The recorder must not be its authorizer. The paid total cannot exceed the invoice gross, and the date cannot be in the future. No budget movement. A reversal lowers the paid total, corrects the invoice state and reopens a closed PO.
 
 ### Close a PO (slice 5)
-Requires `RECEIVED`, all accepted quantity invoiced, every invoice `PAID` or `VOIDED`, and no remaining commitment.
+Requires `RECEIVED`, no accepted quantity left to invoice (a remainder worth 0 fils is ignored), every invoice `PAID`, `VOIDED` or `REVERSED`, and no remaining commitment.
 
 ## 6. Three-way match
 
@@ -181,7 +215,7 @@ Tolerance is zero. Per invoice line, against its PO line:
 | Quantity ≤ accepted − already invoiced | `quantity_exceeds_receipt` |
 | Stated totals equal calculated totals | `total_mismatch` |
 
-All failures are reported, not only the first. Example: 100 ordered at AED 50, 80 accepted, 100 invoiced gives `quantity_exceeds_receipt` with an excess of 20 units, AED 1,000 before tax.
+All failures are reported, not only the first. A failed match can be solved by a corrected invoice or a further receipt; there is no override in the pilot. Example: 100 ordered at AED 50, 80 accepted, 100 invoiced gives `quantity_exceeds_receipt` with an excess of 20 units, AED 1,000 before tax.
 
 ## 7. Permissions
 
@@ -199,6 +233,8 @@ A permission is granted with a scope: `ORG`, `PROJECT` (assigned projects) or `O
 | requisition.read | OWN | PROJECT | ORG | | ORG | | ORG | |
 | approval.decide | | PROJECT | | | ORG | | | |
 | supplier.manage, quotation.manage, po.manage, po.issue | | | ORG | | | | | |
+| supplier.read (slice 4) | | | ORG | | ORG | ORG | ORG | |
+| quotation.read (slice 4) | | PROJECT | ORG | | ORG | | ORG | |
 | po.read | | PROJECT | ORG | PROJECT | ORG | ORG | ORG | |
 | receipt.post | | | | PROJECT | | | | |
 | invoice.enter | | | | | ORG | ORG | | |
@@ -220,7 +256,7 @@ Checked on each document, whatever roles a person holds:
 | Rule | People who must differ |
 |---|---|
 | SOD1 | Requester and any approver of that requisition or its PO |
-| SOD2 | PO creator and PO approver |
+| SOD2 | PO creator, or the person who selected its quote, and PO approver |
 | SOD3 | Invoice enterer and authorizer |
 | SOD4 | Payment recorder and invoice authorizer |
 | SOD5 | Budget adjustment proposer and approver |
@@ -240,7 +276,7 @@ RFC 9457 problem details with a stable `code`, `trace_id` and optional `errors[]
 | 404 | `not_found` (also when the resource exists but is not visible) |
 | 409 | `invalid_state`, `stale_version`, `task_already_decided`, `idempotency_key_reused`, `duplicate` |
 | 413 | `payload_too_large` |
-| 422 | `validation_failed`, `budget_exceeded`, `budget_not_found`, `no_eligible_approver`, `match_failed` |
+| 422 | `validation_failed`, `budget_exceeded`, `budget_not_found`, `no_eligible_approver`, `match_failed`, `quotation_incomplete`, `quotation_expired`, `over_receipt`, `overpayment`, `open_obligations` |
 | 429 / 503 | `rate_limited` / `temporarily_unavailable` |
 
 403 is used only when the actor can already see the resource. Database errors are logged with the trace ID and never returned.
@@ -253,3 +289,40 @@ RFC 9457 problem details with a stable `code`, `trace_id` and optional `errors[]
 4. On error: exponential backoff with jitter; after 10 attempts, `DEAD` and an alert. Replay is manual and audited.
 
 Email runs as a separate leased step, and no transaction stays open while sending. A crash after sending but before recording can send one duplicate email. This is a known limit.
+
+## 10. Notifications (slice 6)
+
+One transaction turns an event into notifications, unique per event and recipient, and queues their emails. Recipients are decided when the event is processed, and only people who can read the document at that moment are included.
+
+| Event | Recipients |
+|---|---|
+| requisition.submitted, po.submitted | Candidates of the open approval task |
+| approval.decided, more steps | Candidates of the next task |
+| approval.decided, final | Requester or PO creator; for an approved requisition also procurement |
+| budget_adjustment.proposed (new) | Members with `budget.approve`, except the proposer |
+| budget_adjustment.decided | Proposer |
+| po.issued | Requester; receivers assigned to the project |
+| receipt.posted | Requester; PO creator |
+| invoice.exception | The person who entered it |
+| invoice.authorized | Members with `payment.record` |
+
+An email contains the document number, what happened and a link. It never contains amounts, because access may change after it is sent.
+
+**Reminders:** once a day, 08:00 in Dubai, the worker looks for approval tasks older than two days, approved requests past their required date without an issued PO, and issued orders past their delivery date. Each document produces at most one reminder per rule and week, enforced by a unique key.
+
+## 11. Attachments (slice 6)
+
+`PENDING_UPLOAD → QUARANTINED → CLEAN | REJECTED`. See [ADR 0017](../adr/0017-file-storage-and-scanning.md) for the steps. Uploads never completed are deleted after a day. Downloads are always sent as attachments, never shown inside the app's origin.
+
+## 12. Reports (slice 6)
+
+The dashboard shows allocated, reserved, committed, spent and available budget; the average time to approve; open commitments; late deliveries; and invoices in `EXCEPTION`.
+
+`reporting` only reads. It runs in the caller's tenant transaction, applies the same project reach as the lists, and has a 5-second statement limit. In CSV files, text starting with `=`, `+`, `-`, `@`, a tab or a line break gets a leading apostrophe, so a spreadsheet does not run it as a formula.
+
+## 13. Operations (slice 7)
+
+- **Metrics and traces:** request rate, errors and duration per route; pool use; outbox backlog and age; dead events; failed emails; scan queue; reconciliation differences; backup age. No tenant names or personal data in labels.
+- **Reconciliation:** nightly, per tenant. Compares the ledger with cached totals, counters with receipts and allocations, and paid totals with payments. It reports differences and never repairs them.
+- **Dead events:** `worker replay <event-id>` puts one back in the queue and writes an audit entry.
+- **Backups:** nightly encrypted dump stored away from the server. A restore script loads one into an empty database and runs the reconciliation; without that test a backup does not count.

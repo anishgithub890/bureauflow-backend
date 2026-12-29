@@ -47,10 +47,10 @@ Code lives in `internal/<module>`. A module may use only the public interface of
 | requisition | requisitions, lines | project, budget, workflow |
 | supplier | suppliers | – |
 | quotation | quotations, selections | requisition, supplier, budget |
-| purchaseorder | POs, lines | requisition, quotation, budget, workflow |
-| receiving | goods receipts | purchaseorder |
+| purchaseorder | POs, lines and their counters | requisition, quotation, supplier, budget, workflow |
+| receiving | goods receipts, allocated quantities | purchaseorder |
 | invoice | invoices, matches, allocations | purchaseorder, receiving, supplier, budget |
-| payment | payment records | invoice |
+| payment | payment records | invoice, purchaseorder |
 | notification | notifications, deliveries | consumes events only |
 | attachment | attachments, comments | authorization |
 | audit | audit log | – |
@@ -68,7 +68,7 @@ Some calls would point backwards and create cycles. In each, the lower module de
 | `organization.TenantSeeder` | workflow | Create default approval policies for a new tenant |
 | `workflow.SubjectHandler` | requisition, purchaseorder | React to an approved or rejected subject |
 | `purchaseorder.SettlementChecker` | invoice | Confirm nothing is unpaid before closing |
-| `quotation.OrderGuard` | purchaseorder | Block reselection while an order exists |
+| `requisition.OrderGuard`, `quotation.OrderGuard` | purchaseorder | Block cancelling or reselecting while an order exists |
 
 Import rules are enforced in CI by a `depguard` configuration.
 
@@ -110,8 +110,35 @@ From slice 3 on, services return the generated API types. A replayed request mus
 | Keycloak down | Cached signing keys keep existing tokens working until they expire; no new logins |
 | SMTP down | Business actions unaffected; email retries |
 | Worker down | Business actions unaffected; outbox backlog alert fires |
+| File storage down (slice 6) | Attachments return 503; everything else works |
+| Scanner down (slice 6) | Uploads wait in quarantine; nothing is released unscanned |
 | Process killed mid-request | Transaction rolls back; client retries with the same idempotency key |
 
 ## 7. Sizing
 
 Targets from the specification (p95 reads under 200 ms, writes under 500 ms) are goals, not measurements. The expected bottleneck is the budget row lock: writes to one budget run one at a time. Different budgets do not affect each other. Slice 7 measures this with k6.
+
+## 7. Deployment (slice 7)
+
+One Linux server runs everything with Docker Compose. Only the proxy is reachable from outside.
+
+```mermaid
+flowchart LR
+  Internet --> Caddy[Caddy: TLS, limits per address]
+  Caddy --> Web[Next.js]
+  Caddy --> Keycloak
+  Caddy --> Files[SeaweedFS: signed URLs only]
+  Web --> API
+  API --> PG[(PostgreSQL)]
+  API --> Redis
+  Worker --> PG
+  Worker --> Files
+  Worker --> ClamAV
+  Worker --> SMTP
+  PG --> Backup[Encrypted backup, off the server]
+```
+
+- The Go API is not published; the web app calls it on the internal network.
+- Keycloak runs in production mode with its own database and its own realm, without demo users or the token command.
+- CI builds and scans images. A person approves each deployment. Migrations run as a separate job after a backup.
+- One server is not highly available. That is acceptable for a pilot and must be said to customers.

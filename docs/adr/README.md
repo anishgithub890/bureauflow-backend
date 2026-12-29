@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-All were accepted by the owner on 2026-12-29.
+ADRs 0001 to 0014 were accepted by the owner on 2026-12-29. The later ones are proposed.
 
 | ADR | Decision |
 |---|---|
@@ -18,3 +18,6 @@ All were accepted by the owner on 2026-12-29.
 | [0012](0012-attachments-after-scanning.md) | No file uploads until scanning works |
 | [0013](0013-rate-limits-without-redis.md) | Rate limiting when Redis is down |
 | [0014](0014-separate-repositories.md) | Separate repositories for backend and frontend |
+| [0015](0015-correcting-invoices-and-payments.md) | Correct invoices and payments by reversing them (proposed) |
+| [0016](0016-delivery-charges.md) | Delivery charges are extra order lines (proposed) |
+| [0017](0017-file-storage-and-scanning.md) | SeaweedFS and ClamAV for attachments (proposed) |

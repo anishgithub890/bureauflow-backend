@@ -1,6 +1,6 @@
 # Database Design
 
-Status: approved 2026-12-29. The files in [`migrations`](../../migrations) are the truth for slices 1 to 3. Later tables are outlined in section 6 and finalised just before each slice.
+Status: slices 1 to 3 are built. Section 6 is proposed (2026-12-29). The files in [`migrations`](../../migrations) are the truth for slices 1 to 3. The migration of each later slice follows section 6.
 
 ## 1. Conventions
 
@@ -50,30 +50,59 @@ Go still validates first, to give useful error messages. The database is the bac
 
 The tests run against the pinned PostgreSQL version and connect with the same roles as the services. They cover sections 3 and 4, simultaneous submissions and decisions (FR05–FR07), and upgrading a database that already holds organizations.
 
-## 6. Later tables (outline)
+## 6. Later tables
 
-**Slice 4**
-- `suppliers`: code, normalised name, terms, status.
-- `quotations`, `quotation_lines`: one line per requisition line, same quantity and unit; price, tax, delivery days, terms.
-- `quotation_selections`: append-only record of each choice with its reason. Its ID is the ledger source for extra reservations.
-- `purchase_orders`: requisition, selection, state, number. Unique on requisition where not `CANCELLED`.
-- `purchase_order_lines`: fixed terms, plus three counters:
-  - `accepted_qty`, `short_closed_qty`: `accepted_qty + short_closed_qty <= quantity`
-  - `invoiced_qty`: `invoiced_qty <= accepted_qty`
-  - `committed_minor`: remaining commitment, `>= 0`
-- `workflow_instances` gains `purchase_order_id`; exactly one subject must be set. The unique rule becomes one *active* instance per PO, because a rejected PO can be resubmitted.
+Every table also has `id`, `organization_id`, `created_at`, tenant foreign keys, forced RLS and explicit grants, as today. Documents that can be edited have `version`.
 
-**Slice 5**
-- `goods_receipts`, `goods_receipt_lines`: accepted and rejected quantity; `allocated_qty <= accepted_qty`.
-- `invoices`: normalised supplier number, unique per tenant and supplier where not `VOIDED`; stated totals; `paid_minor <= gross_minor`.
-- `invoice_lines`, `invoice_matches` (result and reasons per run), `invoice_receipt_allocations`.
-- `payment_records`: external reference unique per tenant.
+### Migration 4 (slice 3b)
+- `sites.is_active`. Update grants for project, site and category names and states.
 
-The quantity checks make FR10 and FR12 hold in the database, not only in Go.
+### Migration 5 (slice 4)
 
-**Slice 6**
-- `notifications`: unique on event + recipient. `notification_deliveries`: email status and lease.
-- `comments`, `attachments`: one nullable foreign key per parent type, exactly one set.
+| Table | Main columns and rules |
+|---|---|
+| organizations (new columns) | `legal_name`, `address`, `tax_number` (text only; no VAT validity is claimed), `version` |
+| suppliers | `code`, `name`, `name_key` (lower case, single spaces), contact fields, `tax_number`, `payment_terms`, `is_active`. Unique `code`; unique `name_key` |
+| quotations | requisition, supplier, `reference`, `state`, `valid_until`, `delivery_date`, `terms`, totals, `created_by`. At most one `SELECTED` per requisition |
+| quotation_lines | `kind` (`GOODS`, `CHARGE`), `requisition_line_id`, description, unit, quantity, price, tax, totals with the same rounding checks. Goods need a requisition line, used once per quote; charges have none, with quantity 1 and unit `lot`. A trigger checks that goods copy the requisition line's quantity and unit. Fixed once recorded |
+| quotation_selections | append-only: quotation, `reason`, `selected_by`. Its ID is the ledger source for extra reservations |
+| purchase_orders | requisition, selection, supplier, budget, `number`, `state`, `delivery_date`, `delivery_address`, `notes`, totals, `created_by`, `issued_by`, `issued_at`, `issued_details` (the printed copy). Unique per requisition while not `CANCELLED` |
+| purchase_order_lines | copied terms, never updated, plus the counters below |
+
+`purchase_order_lines` counters: `accepted_qty`, `short_closed_qty`, `invoiced_qty`, `committed_minor`, all at least 0, with `accepted_qty + short_closed_qty <= quantity` and `invoiced_qty <= accepted_qty`. The API role may update only these four columns.
+
+`workflow_instances` gains `purchase_order_id`; exactly one subject must be set. A requisition still has one instance ever; a PO has at most one **active** one, because a rejected PO can be resubmitted.
+
+`supplier.read` and `quotation.read` are added to the roles of every organization.
+
+### Migration 6 (slice 5)
+
+| Table | Main columns and rules |
+|---|---|
+| goods_receipts | PO, `number` (`GR-…`), `state`, `received_on`, `delivery_note`, `remarks`, `received_by`, reversal reason, person and time |
+| goods_receipt_lines | PO line, `accepted_qty`, `rejected_qty`, `rejection_reason`, `allocated_qty <= accepted_qty`. One line per PO line and receipt |
+| po_short_closes | append-only: PO, `reason`, `actor_id`. Its ID is the ledger source |
+| invoices | PO, supplier, `supplier_number`, `number_key`, `invoice_date`, `due_date`, `state`, stated and calculated totals, `paid_minor <= gross_minor`, `entered_by`, `authorized_by <> entered_by`. Unique supplier and `number_key` while not `VOIDED` or `REVERSED` |
+| invoice_lines | PO line, quantity, unit, price, tax, totals, `committed_released_minor` (what a reversal restores). One line per PO line and invoice |
+| invoice_matches | append-only: result and all reasons of each run, `run_by` |
+| invoice_receipt_allocations | invoice line, receipt line, `quantity > 0`, `released_at` when reversed |
+| payment_records | invoice, `amount_minor > 0`, `paid_on`, `reference`, `recorded_by`, reversal reason, person and time. Unique reference per tenant while not reversed |
+
+`budget_movements` gains the type `REVERSE_RECOGNITION` (committed at least 0, spent below 0), and `RECOGNIZE` accepts a commitment change of 0. The unique source rule still allows each once per invoice.
+
+### Migration 7 (slice 6)
+
+| Table | Main columns and rules |
+|---|---|
+| notifications | recipient, `kind`, subject type and ID, `dedupe_key`, `read_at`. Unique recipient and `dedupe_key`. RLS also limits rows to the recipient |
+| email_deliveries | notification, `state`, attempts and lease, as in `outbox_events` |
+| comments | one nullable foreign key per document type, exactly one set; `body`, `author_id`. Append-only |
+| attachments | parent as for comments; also receipts. `file_name`, `state`, random object keys, `size_bytes`, `sha256`, `content_type`, `uploaded_by` |
+
+Search uses `pg_trgm` indexes on supplier name and requisition text.
+
+### Migration 8 (slice 7)
+- Read grants for the worker's reconciliation.
 
 `departments` appears in the specification but no workflow uses it, so it is left out until one does.
 
