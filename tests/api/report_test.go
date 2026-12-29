@@ -199,6 +199,9 @@ func TestReportsHaveASizeLimit(t *testing.T) {
 		h.rewrite(t, `WITH c AS (INSERT INTO cost_categories (id, organization_id, name)
 			SELECT uuidv7(), $1, 'C' || i FROM generate_series($3::int, $4::int) i RETURNING id)
 			INSERT INTO budgets (id, organization_id, project_id, cost_category_id) SELECT uuidv7(), $1, $2, id FROM c`, o.ID, o.Project, from, to)
+		// PostgreSQL does this by itself within about a minute. Until then it may plan for the
+		// few rows it knew, which takes seconds instead of milliseconds.
+		h.exec(t, "ANALYZE cost_categories, budgets, projects")
 	}
 	add(2, 10_000)
 	assert.Len(t, o.report(o.Finance.person, "/reports/spend")["rows"], 10_000)
