@@ -1,6 +1,6 @@
 # BureauFlow Documentation
 
-The architecture for slices 1 to 3 was approved on 2026-12-29. The design for slices 3b to 7 is complete and waits for approval. **Built so far: slices 1 (foundation), 2 (identity, tenancy, projects) and 3 (budgets, requisitions, approvals).**
+The architecture for all slices was approved on 2026-12-29. **Built so far: slices 1 (foundation), 2 (identity, tenancy, projects) and 3 (budgets, requisitions, approvals), including 3b (what the web app needs).**
 
 | Read | For |
 |---|---|
@@ -21,7 +21,7 @@ The architecture for slices 1 to 3 was approved on 2026-12-29. The design for sl
 | 1 ✓ | Foundation | Clean start from documented commands | 1 |
 | 2 ✓ | Identity, tenancy, projects | Cross-tenant and privilege tests pass | 2 |
 | 3 ✓ | Budget, requisition, approval | Overspend and duplicate approval tests pass | 3 |
-| 3b | What the web app needs: own permissions, project members, open invitations, editing | The web app no longer guesses permissions or overwrites members | 2 |
+| 3b ✓ | What the web app needs: own permissions, project members, open invitations, editing | Backend done. The web app still has to adopt it, so that it no longer guesses permissions or overwrites members | 2 |
 | 4 | Supplier, quotation, PO | No order can be issued twice or without final approval | 4 |
 | 5 | Receiving, invoice, payment | The full path from request to closed order works; mismatches and simultaneous authorizations are blocked | 5 |
 | 6a | Notifications, comments, timeline, reports, search | Each event notifies each person once, also after a crash | 6 (backend part) |

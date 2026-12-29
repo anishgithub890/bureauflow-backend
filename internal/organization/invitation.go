@@ -37,14 +37,14 @@ type Invitation struct {
 }
 
 // Invite emails a single-use link. A new invitation replaces an open one for the address.
-func (s *Service) Invite(ctx context.Context, scope database.Scope, email string, roles []authorization.Role) (Invitation, error) {
+func (s *Service) Invite(ctx context.Context, scope database.Scope, email string, roles []authorization.Role) (view store.ListInvitationsRow, err error) {
 	if err := authorization.CheckCombination(roles); err != nil {
-		return Invitation{}, err
+		return view, err
 	}
 	token, hash := newToken()
 	ids, err := newIDs(1)
 	if err != nil {
-		return Invitation{}, err
+		return view, err
 	}
 	invitation := Invitation{
 		ID: ids[0], Email: strings.ToLower(strings.TrimSpace(email)), Roles: roles,
@@ -57,20 +57,24 @@ func (s *Service) Invite(ctx context.Context, scope database.Scope, email string
 			return fmt.Errorf("load organization: %w", err)
 		}
 		organizationName = organization.Name
-		return insertInvitation(ctx, tx, scope, invitation, hash)
+		if err := insertInvitation(ctx, tx, scope, invitation, hash); err != nil {
+			return err
+		}
+		view, err = openInvitation(ctx, tx, scope.OrganizationID, invitation.ID)
+		return err
 	})
 	if err != nil {
-		return Invitation{}, err
+		return view, err
 	}
 
 	// The email goes out after the commit, so the token exists nowhere but in the email. If
 	// sending fails nobody holds the token, so the invitation is withdrawn.
 	if err := s.mailer.Send(ctx, s.invitationEmail(organizationName, invitation, token)); err != nil {
-		return Invitation{}, errors.Join(
+		return view, errors.Join(
 			apperr.Unavailable("The invitation email could not be sent. Please try again."),
 			err, s.withdraw(ctx, scope, invitation.ID))
 	}
-	return invitation, nil
+	return view, nil
 }
 
 func insertInvitation(ctx context.Context, tx pgx.Tx, scope database.Scope, invitation Invitation, hash []byte) error {

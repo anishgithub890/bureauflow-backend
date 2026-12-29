@@ -61,16 +61,16 @@ func (Directory) RequireCategory(ctx context.Context, tx pgx.Tx, organizationID,
 	return nil
 }
 
-// RequireSite refuses sites that do not belong to the project.
+// RequireSite refuses inactive sites and those of other projects.
 func (Directory) RequireSite(ctx context.Context, tx pgx.Tx, organizationID, projectID, siteID uuid.UUID) error {
-	belongs, err := store.New(tx).SiteBelongsTo(ctx, store.SiteBelongsToParams{
+	usable, err := store.New(tx).SiteIsUsable(ctx, store.SiteIsUsableParams{
 		OrganizationID: organizationID, ProjectID: projectID, ID: siteID,
 	})
 	if err != nil {
 		return fmt.Errorf("check site: %w", err)
 	}
-	if !belongs {
-		return apperr.Invalid(apperr.Field{Field: "site_id", Message: "is not a site of this project"})
+	if !usable {
+		return apperr.Invalid(apperr.Field{Field: "site_id", Message: "is not an active site of this project"})
 	}
 	return nil
 }

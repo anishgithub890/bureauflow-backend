@@ -173,6 +173,22 @@ func (q *Queries) InsertOrganization(ctx context.Context, arg InsertOrganization
 	return err
 }
 
+const invitationExists = `-- name: InvitationExists :one
+SELECT EXISTS (SELECT 1 FROM invitations WHERE organization_id = $1 AND id = $2)
+`
+
+type InvitationExistsParams struct {
+	OrganizationID uuid.UUID
+	ID             uuid.UUID
+}
+
+func (q *Queries) InvitationExists(ctx context.Context, arg InvitationExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, invitationExists, arg.OrganizationID, arg.ID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const invitationOrganization = `-- name: InvitationOrganization :one
 SELECT COALESCE(app.invitation_org($1::bytea), '00000000-0000-0000-0000-000000000000')::uuid AS organization_id
 `
@@ -209,6 +225,71 @@ func (q *Queries) InvitationRoleKeys(ctx context.Context, arg InvitationRoleKeys
 			return nil, err
 		}
 		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listInvitations = `-- name: ListInvitations :many
+SELECT i.id, i.email, i.expires_at, i.created_at, i.invited_by, u.display_name AS inviter_name,
+  ARRAY(SELECT r.key FROM invitation_roles ir
+        JOIN roles r ON r.organization_id = ir.organization_id AND r.id = ir.role_id
+        WHERE ir.organization_id = i.organization_id AND ir.invitation_id = i.id ORDER BY r.key)::text[] AS role_keys
+FROM invitations i JOIN users u ON u.id = i.invited_by
+WHERE i.organization_id = $1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL
+  AND ($2::uuid IS NULL OR i.id = $2)
+  AND ($3::timestamptz IS NULL OR (i.created_at, i.id) < ($3, $4::uuid))
+ORDER BY i.created_at DESC, i.id DESC LIMIT $5
+`
+
+type ListInvitationsParams struct {
+	OrganizationID uuid.UUID
+	ID             *uuid.UUID
+	BeforeTime     *time.Time
+	BeforeID       *uuid.UUID
+	RowLimit       int32
+}
+
+type ListInvitationsRow struct {
+	ID          uuid.UUID
+	Email       string
+	ExpiresAt   time.Time
+	CreatedAt   time.Time
+	InvitedBy   uuid.UUID
+	InviterName string
+	RoleKeys    []string
+}
+
+// Neither accepted nor revoked; expired ones are included.
+func (q *Queries) ListInvitations(ctx context.Context, arg ListInvitationsParams) ([]ListInvitationsRow, error) {
+	rows, err := q.db.Query(ctx, listInvitations,
+		arg.OrganizationID,
+		arg.ID,
+		arg.BeforeTime,
+		arg.BeforeID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInvitationsRow
+	for rows.Next() {
+		var i ListInvitationsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.ExpiresAt,
+			&i.CreatedAt,
+			&i.InvitedBy,
+			&i.InviterName,
+			&i.RoleKeys,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

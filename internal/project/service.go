@@ -100,43 +100,6 @@ func (s *Service) Create(ctx context.Context, scope database.Scope, code, name s
 	return created, err
 }
 
-// SetMembers replaces the members assigned to a project.
-func (s *Service) SetMembers(ctx context.Context, scope database.Scope, projectID uuid.UUID, memberIDs []uuid.UUID) (project store.LockProjectRow, err error) {
-	err = s.guard.Do(ctx, scope, authorization.ProjectManage, func(ctx context.Context, tx pgx.Tx, _ authorization.Actor) error {
-		if project, err = lockProject(ctx, tx, scope.OrganizationID, projectID); err != nil {
-			return err
-		}
-		allActive, err := s.members.AllActive(ctx, tx, scope.OrganizationID, memberIDs)
-		if err != nil {
-			return err
-		}
-		if !allActive {
-			return apperr.Invalid(apperr.Field{Field: "member_ids", Message: "must contain only active members of this organization"})
-		}
-		queries := store.New(tx)
-		before, err := queries.ProjectMemberIDs(ctx, store.ProjectMemberIDsParams{OrganizationID: scope.OrganizationID, ProjectID: projectID})
-		if err != nil {
-			return fmt.Errorf("load project members: %w", err)
-		}
-		err = queries.DeleteProjectMembers(ctx, store.DeleteProjectMembersParams{OrganizationID: scope.OrganizationID, ProjectID: projectID})
-		if err != nil {
-			return fmt.Errorf("remove project members: %w", err)
-		}
-		err = queries.InsertProjectMembers(ctx, store.InsertProjectMembersParams{
-			OrganizationID: scope.OrganizationID, ProjectID: projectID, MembershipIds: memberIDs,
-		})
-		if err != nil {
-			return fmt.Errorf("add project members: %w", err)
-		}
-		return audit.Record(ctx, tx, audit.Entry{
-			OrganizationID: scope.OrganizationID, ActorID: scope.UserID, Action: "project.set_members",
-			EntityType: "project", EntityID: projectID,
-			Before: map[string]any{"member_ids": before}, After: map[string]any{"member_ids": memberIDs},
-		})
-	})
-	return project, err
-}
-
 // ListSites returns the sites of a project the caller may see.
 func (s *Service) ListSites(ctx context.Context, scope database.Scope, projectID uuid.UUID) (sites []store.ListSitesRow, err error) {
 	err = s.guard.Do(ctx, scope, authorization.ProjectRead, func(ctx context.Context, tx pgx.Tx, actor authorization.Actor) error {
@@ -169,7 +132,7 @@ func (s *Service) CreateSite(ctx context.Context, scope database.Scope, projectI
 	if err != nil {
 		return site, fmt.Errorf("create site ID: %w", err)
 	}
-	site = store.ListSitesRow{ID: id, ProjectID: projectID, Name: name, Address: strings.TrimSpace(address)}
+	site = store.ListSitesRow{ID: id, ProjectID: projectID, Name: name, Address: strings.TrimSpace(address), IsActive: true}
 	err = s.guard.Do(ctx, scope, authorization.ProjectManage, func(ctx context.Context, tx pgx.Tx, _ authorization.Actor) error {
 		if _, err := lockProject(ctx, tx, scope.OrganizationID, projectID); err != nil {
 			return err

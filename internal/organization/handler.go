@@ -8,6 +8,7 @@ import (
 	"bureauflow/internal/authorization"
 	"bureauflow/internal/identity"
 	"bureauflow/internal/openapi"
+	"bureauflow/internal/organization/store"
 	"bureauflow/internal/platform/pagination"
 )
 
@@ -47,6 +48,27 @@ func (h *Handler) CreateOrganization(ctx context.Context, r openapi.CreateOrgani
 		return nil, err
 	}
 	return openapi.CreateOrganization201JSONResponse{Data: toOrganization(created)}, nil
+}
+
+// ListPermissions implements openapi.StrictServerInterface.
+func (h *Handler) ListPermissions(ctx context.Context, r openapi.ListPermissionsRequestObject) (openapi.ListPermissionsResponseObject, error) {
+	principal, err := identity.FromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	permissions := []openapi.Permission{}
+	err = h.service.guard.DoAsMember(ctx, principal.Scope(r.Params.XOrganizationId), func(_ context.Context, _ pgx.Tx, actor authorization.Actor) error {
+		grants := actor.Grants()
+		permissions = make([]openapi.Permission, len(grants))
+		for i, grant := range grants {
+			permissions[i] = openapi.Permission{Key: string(grant.Permission), Scope: openapi.PermissionScope(grant.Reach)}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return openapi.ListPermissions200JSONResponse{Data: permissions}, nil
 }
 
 // ListRoles implements openapi.StrictServerInterface.
@@ -128,9 +150,41 @@ func (h *Handler) CreateInvitation(ctx context.Context, r openapi.CreateInvitati
 	if err != nil {
 		return nil, err
 	}
-	return openapi.CreateInvitation201JSONResponse{Data: openapi.Invitation{
-		Id: created.ID, Email: created.Email, Roles: toRoleKeys(created.Roles), ExpiresAt: created.ExpiresAt,
-	}}, nil
+	return openapi.CreateInvitation201JSONResponse{Data: toInvitation(created)}, nil
+}
+
+// ListInvitations implements openapi.StrictServerInterface.
+func (h *Handler) ListInvitations(ctx context.Context, r openapi.ListInvitationsRequestObject) (openapi.ListInvitationsResponseObject, error) {
+	principal, err := identity.FromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	page, err := pagination.Parse(r.Params.Cursor, r.Params.Limit)
+	if err != nil {
+		return nil, err
+	}
+	invitations, next, err := h.service.ListInvitations(ctx, principal.Scope(r.Params.XOrganizationId), page)
+	if err != nil {
+		return nil, err
+	}
+	data := make([]openapi.Invitation, len(invitations))
+	for i, invitation := range invitations {
+		data[i] = toInvitation(invitation)
+	}
+	return openapi.ListInvitations200JSONResponse{Data: data, Meta: openapi.PageMeta{NextCursor: next}}, nil
+}
+
+// RevokeInvitation implements openapi.StrictServerInterface.
+func (h *Handler) RevokeInvitation(ctx context.Context, r openapi.RevokeInvitationRequestObject) (openapi.RevokeInvitationResponseObject, error) {
+	principal, err := identity.FromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	revoked, err := h.service.RevokeInvitation(ctx, principal.Scope(r.Params.XOrganizationId), r.Id)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.RevokeInvitation200JSONResponse{Data: toInvitation(revoked)}, nil
 }
 
 // AcceptInvitation implements openapi.StrictServerInterface.
@@ -148,6 +202,17 @@ func (h *Handler) AcceptInvitation(ctx context.Context, r openapi.AcceptInvitati
 
 func toOrganization(o Organization) openapi.Organization {
 	return openapi.Organization{Id: o.ID, Name: o.Name, Slug: o.Slug}
+}
+
+func toInvitation(i store.ListInvitationsRow) openapi.Invitation {
+	roles := make([]openapi.RoleKey, len(i.RoleKeys))
+	for n, key := range i.RoleKeys {
+		roles[n] = openapi.RoleKey(key)
+	}
+	return openapi.Invitation{
+		Id: i.ID, Email: i.Email, Roles: roles, CreatedAt: i.CreatedAt, ExpiresAt: i.ExpiresAt,
+		InvitedBy: openapi.UserRef{Id: i.InvitedBy, DisplayName: i.InviterName},
+	}
 }
 
 func toMember(m Member) openapi.Member {

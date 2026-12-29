@@ -164,7 +164,7 @@ func TestReturningMemberStartsFromNothing(t *testing.T) {
 	acme := h.company("acme")
 	engineer := acme.join(h.person("engineer"), "project_manager")
 	project := acme.project("P1")
-	h.must(200, acme.call(acme.Admin, "PUT", "/projects/"+project+"/members", object{"member_ids": []string{engineer.ID}}))
+	acme.setMembers(project, engineer.ID)
 	require.Len(t, h.must(200, acme.call(engineer.person, "GET", "/projects", nil)).list(), 1)
 	h.must(200, acme.call(acme.Admin, "POST", "/members/"+engineer.ID+"/revoke", nil))
 

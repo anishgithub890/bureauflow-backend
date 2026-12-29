@@ -163,18 +163,20 @@ func (q *Queries) ListCostCategories(ctx context.Context, organizationID uuid.UU
 }
 
 const listProjects = `-- name: ListProjects :many
-SELECT p.id, p.code, p.name, p.status, p.created_at FROM projects p
+SELECT p.id, p.code, p.name, p.status, p.version, p.created_at FROM projects p
 WHERE p.organization_id = $1
   AND ($2::uuid IS NULL OR EXISTS (
     SELECT 1 FROM project_members pm WHERE pm.organization_id = p.organization_id
       AND pm.project_id = p.id AND pm.membership_id = $2))
-  AND ($3::timestamptz IS NULL OR (p.created_at, p.id) < ($3, $4::uuid))
-ORDER BY p.created_at DESC, p.id DESC LIMIT $5
+  AND ($3::uuid IS NULL OR p.id = $3)
+  AND ($4::timestamptz IS NULL OR (p.created_at, p.id) < ($4, $5::uuid))
+ORDER BY p.created_at DESC, p.id DESC LIMIT $6
 `
 
 type ListProjectsParams struct {
 	OrganizationID uuid.UUID
 	AssignedTo     *uuid.UUID
+	ID             *uuid.UUID
 	BeforeTime     *time.Time
 	BeforeID       *uuid.UUID
 	RowLimit       int32
@@ -185,6 +187,7 @@ type ListProjectsRow struct {
 	Code      string
 	Name      string
 	Status    string
+	Version   int32
 	CreatedAt time.Time
 }
 
@@ -193,6 +196,7 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]L
 	rows, err := q.db.Query(ctx, listProjects,
 		arg.OrganizationID,
 		arg.AssignedTo,
+		arg.ID,
 		arg.BeforeTime,
 		arg.BeforeID,
 		arg.RowLimit,
@@ -209,6 +213,7 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]L
 			&i.Code,
 			&i.Name,
 			&i.Status,
+			&i.Version,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -222,7 +227,7 @@ func (q *Queries) ListProjects(ctx context.Context, arg ListProjectsParams) ([]L
 }
 
 const listSites = `-- name: ListSites :many
-SELECT id, project_id, name, address FROM sites
+SELECT id, project_id, name, address, is_active FROM sites
 WHERE organization_id = $1 AND project_id = $2 ORDER BY name, id
 `
 
@@ -236,6 +241,7 @@ type ListSitesRow struct {
 	ProjectID uuid.UUID
 	Name      string
 	Address   string
+	IsActive  bool
 }
 
 func (q *Queries) ListSites(ctx context.Context, arg ListSitesParams) ([]ListSitesRow, error) {
@@ -252,6 +258,7 @@ func (q *Queries) ListSites(ctx context.Context, arg ListSitesParams) ([]ListSit
 			&i.ProjectID,
 			&i.Name,
 			&i.Address,
+			&i.IsActive,
 		); err != nil {
 			return nil, err
 		}
@@ -263,8 +270,31 @@ func (q *Queries) ListSites(ctx context.Context, arg ListSitesParams) ([]ListSit
 	return items, nil
 }
 
+const lockCostCategory = `-- name: LockCostCategory :one
+SELECT id, name, is_active FROM cost_categories
+WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE
+`
+
+type LockCostCategoryParams struct {
+	OrganizationID uuid.UUID
+	ID             uuid.UUID
+}
+
+type LockCostCategoryRow struct {
+	ID       uuid.UUID
+	Name     string
+	IsActive bool
+}
+
+func (q *Queries) LockCostCategory(ctx context.Context, arg LockCostCategoryParams) (LockCostCategoryRow, error) {
+	row := q.db.QueryRow(ctx, lockCostCategory, arg.OrganizationID, arg.ID)
+	var i LockCostCategoryRow
+	err := row.Scan(&i.ID, &i.Name, &i.IsActive)
+	return i, err
+}
+
 const lockProject = `-- name: LockProject :one
-SELECT id, code, name, status, created_at FROM projects
+SELECT id, code, name, status, version, created_at FROM projects
 WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE
 `
 
@@ -278,6 +308,7 @@ type LockProjectRow struct {
 	Code      string
 	Name      string
 	Status    string
+	Version   int32
 	CreatedAt time.Time
 }
 
@@ -289,34 +320,73 @@ func (q *Queries) LockProject(ctx context.Context, arg LockProjectParams) (LockP
 		&i.Code,
 		&i.Name,
 		&i.Status,
+		&i.Version,
 		&i.CreatedAt,
 	)
 	return i, err
 }
 
-const projectMemberIDs = `-- name: ProjectMemberIDs :many
-SELECT membership_id FROM project_members
-WHERE organization_id = $1 AND project_id = $2 ORDER BY membership_id
+const lockSite = `-- name: LockSite :one
+SELECT id, project_id, name, address, is_active FROM sites
+WHERE organization_id = $1 AND id = $2 FOR NO KEY UPDATE
 `
 
-type ProjectMemberIDsParams struct {
+type LockSiteParams struct {
+	OrganizationID uuid.UUID
+	ID             uuid.UUID
+}
+
+type LockSiteRow struct {
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	Name      string
+	Address   string
+	IsActive  bool
+}
+
+func (q *Queries) LockSite(ctx context.Context, arg LockSiteParams) (LockSiteRow, error) {
+	row := q.db.QueryRow(ctx, lockSite, arg.OrganizationID, arg.ID)
+	var i LockSiteRow
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectID,
+		&i.Name,
+		&i.Address,
+		&i.IsActive,
+	)
+	return i, err
+}
+
+const projectMembers = `-- name: ProjectMembers :many
+SELECT pm.membership_id AS id, u.display_name FROM project_members pm
+JOIN memberships m ON m.organization_id = pm.organization_id AND m.id = pm.membership_id
+JOIN users u ON u.id = m.user_id
+WHERE pm.organization_id = $1 AND pm.project_id = $2 ORDER BY u.display_name, pm.membership_id
+`
+
+type ProjectMembersParams struct {
 	OrganizationID uuid.UUID
 	ProjectID      uuid.UUID
 }
 
-func (q *Queries) ProjectMemberIDs(ctx context.Context, arg ProjectMemberIDsParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, projectMemberIDs, arg.OrganizationID, arg.ProjectID)
+type ProjectMembersRow struct {
+	ID          uuid.UUID
+	DisplayName string
+}
+
+func (q *Queries) ProjectMembers(ctx context.Context, arg ProjectMembersParams) ([]ProjectMembersRow, error) {
+	rows, err := q.db.Query(ctx, projectMembers, arg.OrganizationID, arg.ProjectID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []uuid.UUID
+	var items []ProjectMembersRow
 	for rows.Next() {
-		var membership_id uuid.UUID
-		if err := rows.Scan(&membership_id); err != nil {
+		var i ProjectMembersRow
+		if err := rows.Scan(&i.ID, &i.DisplayName); err != nil {
 			return nil, err
 		}
-		items = append(items, membership_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -367,19 +437,87 @@ func (q *Queries) ProjectVisible(ctx context.Context, arg ProjectVisibleParams) 
 	return exists, err
 }
 
-const siteBelongsTo = `-- name: SiteBelongsTo :one
-SELECT EXISTS (SELECT 1 FROM sites WHERE organization_id = $1 AND project_id = $2 AND id = $3)
+const siteIsUsable = `-- name: SiteIsUsable :one
+SELECT EXISTS (SELECT 1 FROM sites
+  WHERE organization_id = $1 AND project_id = $2 AND id = $3 AND is_active)
 `
 
-type SiteBelongsToParams struct {
+type SiteIsUsableParams struct {
 	OrganizationID uuid.UUID
 	ProjectID      uuid.UUID
 	ID             uuid.UUID
 }
 
-func (q *Queries) SiteBelongsTo(ctx context.Context, arg SiteBelongsToParams) (bool, error) {
-	row := q.db.QueryRow(ctx, siteBelongsTo, arg.OrganizationID, arg.ProjectID, arg.ID)
+func (q *Queries) SiteIsUsable(ctx context.Context, arg SiteIsUsableParams) (bool, error) {
+	row := q.db.QueryRow(ctx, siteIsUsable, arg.OrganizationID, arg.ProjectID, arg.ID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const updateCostCategory = `-- name: UpdateCostCategory :exec
+UPDATE cost_categories SET name = $1, is_active = $2 WHERE organization_id = $3 AND id = $4
+`
+
+type UpdateCostCategoryParams struct {
+	Name           string
+	IsActive       bool
+	OrganizationID uuid.UUID
+	ID             uuid.UUID
+}
+
+func (q *Queries) UpdateCostCategory(ctx context.Context, arg UpdateCostCategoryParams) error {
+	_, err := q.db.Exec(ctx, updateCostCategory,
+		arg.Name,
+		arg.IsActive,
+		arg.OrganizationID,
+		arg.ID,
+	)
+	return err
+}
+
+const updateProject = `-- name: UpdateProject :exec
+UPDATE projects SET name = $1, status = $2, version = version + 1, updated_at = now()
+WHERE organization_id = $3 AND id = $4
+`
+
+type UpdateProjectParams struct {
+	Name           string
+	Status         string
+	OrganizationID uuid.UUID
+	ID             uuid.UUID
+}
+
+func (q *Queries) UpdateProject(ctx context.Context, arg UpdateProjectParams) error {
+	_, err := q.db.Exec(ctx, updateProject,
+		arg.Name,
+		arg.Status,
+		arg.OrganizationID,
+		arg.ID,
+	)
+	return err
+}
+
+const updateSite = `-- name: UpdateSite :exec
+UPDATE sites SET name = $1, address = $2, is_active = $3, updated_at = now()
+WHERE organization_id = $4 AND id = $5
+`
+
+type UpdateSiteParams struct {
+	Name           string
+	Address        string
+	IsActive       bool
+	OrganizationID uuid.UUID
+	ID             uuid.UUID
+}
+
+func (q *Queries) UpdateSite(ctx context.Context, arg UpdateSiteParams) error {
+	_, err := q.db.Exec(ctx, updateSite,
+		arg.Name,
+		arg.Address,
+		arg.IsActive,
+		arg.OrganizationID,
+		arg.ID,
+	)
+	return err
 }

@@ -1,6 +1,6 @@
 # Database Design
 
-Status: slices 1 to 3 are built. Section 6 is proposed (2026-12-29). The files in [`migrations`](../../migrations) are the truth for slices 1 to 3. The migration of each later slice follows section 6.
+Status: slices 1 to 3b are built. Section 6 was approved on 2026-12-29. The files in [`migrations`](../../migrations) are the truth for slices 1 to 3b. The migration of each later slice follows section 6.
 
 ## 1. Conventions
 
@@ -53,9 +53,6 @@ The tests run against the pinned PostgreSQL version and connect with the same ro
 ## 6. Later tables
 
 Every table also has `id`, `organization_id`, `created_at`, tenant foreign keys, forced RLS and explicit grants, as today. Documents that can be edited have `version`.
-
-### Migration 4 (slice 3b)
-- `sites.is_active`. Update grants for project, site and category names and states.
 
 ### Migration 5 (slice 4)
 

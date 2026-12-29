@@ -261,6 +261,7 @@ type Site struct {
 	Address        string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	IsActive       bool
 }
 
 type User struct {

@@ -1,6 +1,6 @@
 # Requirements-to-Tests Matrix
 
-Status: slices 1 to 3 have tests: FR01–FR07, N01–N03, N05–N11, SOD1 and SOD5 of N04, and the worker part of FR16. FR15 is checked for every route that exists so far. Of the property tests, the first and last exist. Everything else is planned. Mark a row done only with a passing CI run.
+Status: slices 1 to 3b have tests: FR01–FR07, N01–N03, N05–N11, SOD1 and SOD5 of N04, and the worker part of FR16. FR15 is checked for every route that exists so far. Of the property tests, the first and last exist. Everything else is planned. Mark a row done only with a passing CI run.
 
 Integration tests use real PostgreSQL through Testcontainers and connect as `bf_app` or `bf_worker`, never as the owner, so RLS and grants are really exercised.
 
@@ -11,7 +11,7 @@ All tests live in `tests/<package>`, apart from the code they test, so they use 
 | ID | Slice | Key tests |
 |---|---|---|
 | FR01 | 2 | Organization and admin are created together, or neither; invitation refused when expired, reused, unverified or for another email |
-| FR02 | 2 | Admin creates project and site; assigning another tenant's member fails |
+| FR02 | 2, 3b | Admin creates project and site; assigning another tenant's member fails; two simultaneous edits of a project cannot undo each other |
 | FR03 | 3 | New budget is zero; approved adjustment changes it; self-approval refused; totals equal the ledger |
 | FR04 | 3 | Client totals ignored; rounding cases; only the owner edits; stale version gives 409 |
 | FR05 | 3 | Failure injected after each step leaves nothing behind; repeated key returns the same response; changed content gives 409 |

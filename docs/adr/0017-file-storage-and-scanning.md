@@ -1,6 +1,6 @@
 # ADR 0017: SeaweedFS and ClamAV for attachments
 
-Status: proposed · Date: 2026-12-29 · Completes [ADR 0012](0012-attachments-after-scanning.md)
+Status: accepted · Date: 2026-12-29 · Completes [ADR 0012](0012-attachments-after-scanning.md)
 
 ## Context
 The specification names MinIO "or compatible". The MinIO repository is now archived and gets no security updates, so it is not acceptable for new work.

@@ -162,6 +162,27 @@ func (e MemberStatus) Valid() bool {
 	}
 }
 
+// Defines values for PermissionScope.
+const (
+	ORG     PermissionScope = "ORG"
+	OWN     PermissionScope = "OWN"
+	PROJECT PermissionScope = "PROJECT"
+)
+
+// Valid indicates whether the value is a known member of the PermissionScope enum.
+func (e PermissionScope) Valid() bool {
+	switch e {
+	case ORG:
+		return true
+	case OWN:
+		return true
+	case PROJECT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProjectStatus.
 const (
 	ProjectStatusACTIVE   ProjectStatus = "ACTIVE"
@@ -453,6 +474,12 @@ type CostCategoryListResponse struct {
 	Data []CostCategory `json:"data"`
 }
 
+// CostCategoryPatch defines model for CostCategoryPatch.
+type CostCategoryPatch struct {
+	IsActive *bool   `json:"is_active,omitempty"`
+	Name     *string `json:"name,omitempty"`
+}
+
 // CostCategoryResponse defines model for CostCategoryResponse.
 type CostCategoryResponse struct {
 	Data CostCategory `json:"data"`
@@ -463,9 +490,11 @@ type Currency string
 
 // Invitation defines model for Invitation.
 type Invitation struct {
+	CreatedAt time.Time          `json:"created_at"`
 	Email     string             `json:"email"`
 	ExpiresAt time.Time          `json:"expires_at"`
 	Id        openapi_types.UUID `json:"id"`
+	InvitedBy UserRef            `json:"invited_by"`
 	Roles     []RoleKey          `json:"roles"`
 }
 
@@ -478,6 +507,12 @@ type InvitationAccept struct {
 type InvitationCreate struct {
 	Email openapi_types.Email `json:"email"`
 	Roles []RoleKey           `json:"roles"`
+}
+
+// InvitationListResponse defines model for InvitationListResponse.
+type InvitationListResponse struct {
+	Data []Invitation `json:"data"`
+	Meta PageMeta     `json:"meta"`
 }
 
 // InvitationResponse defines model for InvitationResponse.
@@ -554,6 +589,25 @@ type PageMeta struct {
 	NextCursor *string `json:"next_cursor"`
 }
 
+// Permission defines model for Permission.
+type Permission struct {
+	// Key See LLD section 7
+	//
+	// Example: requisition.create
+	Key string `json:"key"`
+
+	// Scope Whole organization, assigned projects, or own documents
+	Scope PermissionScope `json:"scope"`
+}
+
+// PermissionScope Whole organization, assigned projects, or own documents
+type PermissionScope string
+
+// PermissionListResponse defines model for PermissionListResponse.
+type PermissionListResponse struct {
+	Data []Permission `json:"data"`
+}
+
 // Problem defines model for Problem.
 type Problem struct {
 	// AvailableMinor Fils
@@ -582,15 +636,13 @@ type Problem struct {
 
 // Project defines model for Project.
 type Project struct {
-	Code      string                `json:"code"`
-	Id        openapi_types.UUID    `json:"id"`
-	MemberIds *[]openapi_types.UUID `json:"member_ids,omitempty"`
-	Name      string                `json:"name"`
-	Status    ProjectStatus         `json:"status"`
+	Code    string             `json:"code"`
+	Id      openapi_types.UUID `json:"id"`
+	Members *[]ProjectMember   `json:"members,omitempty"`
+	Name    string             `json:"name"`
+	Status  ProjectStatus      `json:"status"`
+	Version int                `json:"version"`
 }
-
-// ProjectStatus defines model for Project.Status.
-type ProjectStatus string
 
 // ProjectCreate defines model for ProjectCreate.
 type ProjectCreate struct {
@@ -604,15 +656,34 @@ type ProjectListResponse struct {
 	Meta PageMeta  `json:"meta"`
 }
 
+// ProjectMember defines model for ProjectMember.
+type ProjectMember struct {
+	DisplayName string `json:"display_name"`
+
+	// Id The member ID
+	Id openapi_types.UUID `json:"id"`
+}
+
 // ProjectMembersUpdate defines model for ProjectMembersUpdate.
 type ProjectMembersUpdate struct {
 	MemberIds []openapi_types.UUID `json:"member_ids"`
+	Version   int                  `json:"version"`
+}
+
+// ProjectPatch defines model for ProjectPatch.
+type ProjectPatch struct {
+	Name    *string        `json:"name,omitempty"`
+	Status  *ProjectStatus `json:"status,omitempty"`
+	Version int            `json:"version"`
 }
 
 // ProjectResponse defines model for ProjectResponse.
 type ProjectResponse struct {
 	Data Project `json:"data"`
 }
+
+// ProjectStatus defines model for ProjectStatus.
+type ProjectStatus string
 
 // Quantity Example: 100.000
 type Quantity = string
@@ -806,6 +877,7 @@ type SignedMoney = int64
 type Site struct {
 	Address   *string            `json:"address,omitempty"`
 	Id        openapi_types.UUID `json:"id"`
+	IsActive  bool               `json:"is_active"`
 	Name      string             `json:"name"`
 	ProjectId openapi_types.UUID `json:"project_id"`
 }
@@ -820,6 +892,13 @@ type SiteCreate struct {
 // SiteListResponse defines model for SiteListResponse.
 type SiteListResponse struct {
 	Data []Site `json:"data"`
+}
+
+// SitePatch defines model for SitePatch.
+type SitePatch struct {
+	Address  *string `json:"address,omitempty"`
+	IsActive *bool   `json:"is_active,omitempty"`
+	Name     *string `json:"name,omitempty"`
 }
 
 // SiteResponse defines model for SiteResponse.
@@ -973,8 +1052,25 @@ type CreateCostCategoryParams struct {
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
 
+// UpdateCostCategoryParams defines parameters for UpdateCostCategory.
+type UpdateCostCategoryParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// ListInvitationsParams defines parameters for ListInvitations.
+type ListInvitationsParams struct {
+	Cursor          *Cursor        `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit           *Limit         `form:"limit,omitempty" json:"limit,omitempty"`
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
 // CreateInvitationParams defines parameters for CreateInvitation.
 type CreateInvitationParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// RevokeInvitationParams defines parameters for RevokeInvitation.
+type RevokeInvitationParams struct {
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
 
@@ -995,6 +1091,11 @@ type SetMemberRolesParams struct {
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
 
+// ListPermissionsParams defines parameters for ListPermissions.
+type ListPermissionsParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
 	Cursor          *Cursor        `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -1004,6 +1105,16 @@ type ListProjectsParams struct {
 
 // CreateProjectParams defines parameters for CreateProject.
 type CreateProjectParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// GetProjectParams defines parameters for GetProject.
+type GetProjectParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// UpdateProjectParams defines parameters for UpdateProject.
+type UpdateProjectParams struct {
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
 
@@ -1064,6 +1175,11 @@ type CreateSiteParams struct {
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
 
+// UpdateSiteParams defines parameters for UpdateSite.
+type UpdateSiteParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
 // ListWorkflowsParams defines parameters for ListWorkflows.
 type ListWorkflowsParams struct {
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
@@ -1092,6 +1208,9 @@ type ProposeBudgetAdjustmentJSONRequestBody = BudgetAdjustmentCreate
 // CreateCostCategoryJSONRequestBody defines body for CreateCostCategory for application/json ContentType.
 type CreateCostCategoryJSONRequestBody = CostCategoryCreate
 
+// UpdateCostCategoryJSONRequestBody defines body for UpdateCostCategory for application/json ContentType.
+type UpdateCostCategoryJSONRequestBody = CostCategoryPatch
+
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = InvitationCreate
 
@@ -1106,6 +1225,9 @@ type CreateOrganizationJSONRequestBody = OrganizationCreate
 
 // CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
 type CreateProjectJSONRequestBody = ProjectCreate
+
+// UpdateProjectJSONRequestBody defines body for UpdateProject for application/json ContentType.
+type UpdateProjectJSONRequestBody = ProjectPatch
 
 // SetProjectMembersJSONRequestBody defines body for SetProjectMembers for application/json ContentType.
 type SetProjectMembersJSONRequestBody = ProjectMembersUpdate
@@ -1124,6 +1246,9 @@ type SubmitRequisitionJSONRequestBody = VersionRequired
 
 // CreateSiteJSONRequestBody defines body for CreateSite for application/json ContentType.
 type CreateSiteJSONRequestBody = SiteCreate
+
+// UpdateSiteJSONRequestBody defines body for UpdateSite for application/json ContentType.
+type UpdateSiteJSONRequestBody = SitePatch
 
 // PublishWorkflowVersionJSONRequestBody defines body for PublishWorkflowVersion for application/json ContentType.
 type PublishWorkflowVersionJSONRequestBody = WorkflowVersionCreate
@@ -1172,12 +1297,21 @@ type ServerInterface interface {
 	// CreateCostCategory Create a cost category
 	// (POST /cost-categories)
 	CreateCostCategory(w http.ResponseWriter, r *http.Request, params CreateCostCategoryParams)
+	// UpdateCostCategory Edit a cost category
+	// (PATCH /cost-categories/{id})
+	UpdateCostCategory(w http.ResponseWriter, r *http.Request, id Id, params UpdateCostCategoryParams)
+	// ListInvitations List invitations that were neither accepted nor revoked
+	// (GET /invitations)
+	ListInvitations(w http.ResponseWriter, r *http.Request, params ListInvitationsParams)
 	// CreateInvitation Invite an email address
 	// (POST /invitations)
 	CreateInvitation(w http.ResponseWriter, r *http.Request, params CreateInvitationParams)
 	// AcceptInvitation Accept an invitation
 	// (POST /invitations/accept)
 	AcceptInvitation(w http.ResponseWriter, r *http.Request)
+	// RevokeInvitation Withdraw an invitation
+	// (POST /invitations/{id}/revoke)
+	RevokeInvitation(w http.ResponseWriter, r *http.Request, id Id, params RevokeInvitationParams)
 	// GetMe Current user and their active organizations
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -1193,12 +1327,21 @@ type ServerInterface interface {
 	// CreateOrganization Create an organization with the caller as its first tenant admin
 	// (POST /organizations)
 	CreateOrganization(w http.ResponseWriter, r *http.Request)
+	// ListPermissions What the caller may do in this organization
+	// (GET /permissions)
+	ListPermissions(w http.ResponseWriter, r *http.Request, params ListPermissionsParams)
 	// ListProjects List visible projects
 	// (GET /projects)
 	ListProjects(w http.ResponseWriter, r *http.Request, params ListProjectsParams)
 	// CreateProject Create a project
 	// (POST /projects)
 	CreateProject(w http.ResponseWriter, r *http.Request, params CreateProjectParams)
+	// GetProject Get a project
+	// (GET /projects/{id})
+	GetProject(w http.ResponseWriter, r *http.Request, id Id, params GetProjectParams)
+	// UpdateProject Rename, archive or reactivate a project
+	// (PATCH /projects/{id})
+	UpdateProject(w http.ResponseWriter, r *http.Request, id Id, params UpdateProjectParams)
 	// SetProjectMembers Replace the members assigned to a project
 	// (PUT /projects/{id}/members)
 	SetProjectMembers(w http.ResponseWriter, r *http.Request, id Id, params SetProjectMembersParams)
@@ -1229,6 +1372,9 @@ type ServerInterface interface {
 	// CreateSite Add a site to a project
 	// (POST /sites)
 	CreateSite(w http.ResponseWriter, r *http.Request, params CreateSiteParams)
+	// UpdateSite Edit a site
+	// (PATCH /sites/{id})
+	UpdateSite(w http.ResponseWriter, r *http.Request, id Id, params UpdateSiteParams)
 	// ListWorkflows Current published policy for each document type
 	// (GET /workflows)
 	ListWorkflows(w http.ResponseWriter, r *http.Request, params ListWorkflowsParams)
@@ -1324,6 +1470,18 @@ func (_ Unimplemented) CreateCostCategory(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// UpdateCostCategory Edit a cost category
+// (PATCH /cost-categories/{id})
+func (_ Unimplemented) UpdateCostCategory(w http.ResponseWriter, r *http.Request, id Id, params UpdateCostCategoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListInvitations List invitations that were neither accepted nor revoked
+// (GET /invitations)
+func (_ Unimplemented) ListInvitations(w http.ResponseWriter, r *http.Request, params ListInvitationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CreateInvitation Invite an email address
 // (POST /invitations)
 func (_ Unimplemented) CreateInvitation(w http.ResponseWriter, r *http.Request, params CreateInvitationParams) {
@@ -1333,6 +1491,12 @@ func (_ Unimplemented) CreateInvitation(w http.ResponseWriter, r *http.Request, 
 // AcceptInvitation Accept an invitation
 // (POST /invitations/accept)
 func (_ Unimplemented) AcceptInvitation(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeInvitation Withdraw an invitation
+// (POST /invitations/{id}/revoke)
+func (_ Unimplemented) RevokeInvitation(w http.ResponseWriter, r *http.Request, id Id, params RevokeInvitationParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1366,6 +1530,12 @@ func (_ Unimplemented) CreateOrganization(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListPermissions What the caller may do in this organization
+// (GET /permissions)
+func (_ Unimplemented) ListPermissions(w http.ResponseWriter, r *http.Request, params ListPermissionsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListProjects List visible projects
 // (GET /projects)
 func (_ Unimplemented) ListProjects(w http.ResponseWriter, r *http.Request, params ListProjectsParams) {
@@ -1375,6 +1545,18 @@ func (_ Unimplemented) ListProjects(w http.ResponseWriter, r *http.Request, para
 // CreateProject Create a project
 // (POST /projects)
 func (_ Unimplemented) CreateProject(w http.ResponseWriter, r *http.Request, params CreateProjectParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetProject Get a project
+// (GET /projects/{id})
+func (_ Unimplemented) GetProject(w http.ResponseWriter, r *http.Request, id Id, params GetProjectParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateProject Rename, archive or reactivate a project
+// (PATCH /projects/{id})
+func (_ Unimplemented) UpdateProject(w http.ResponseWriter, r *http.Request, id Id, params UpdateProjectParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1435,6 +1617,12 @@ func (_ Unimplemented) ListSites(w http.ResponseWriter, r *http.Request, params 
 // CreateSite Add a site to a project
 // (POST /sites)
 func (_ Unimplemented) CreateSite(w http.ResponseWriter, r *http.Request, params CreateSiteParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateSite Edit a site
+// (PATCH /sites/{id})
+func (_ Unimplemented) UpdateSite(w http.ResponseWriter, r *http.Request, id Id, params UpdateSiteParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2445,6 +2633,131 @@ func (siw *ServerInterfaceWrapper) CreateCostCategory(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateCostCategory operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCostCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateCostCategoryParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCostCategory(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInvitations operation middleware
+func (siw *ServerInterfaceWrapper) ListInvitations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInvitationsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInvitations(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateInvitation operation middleware
 func (siw *ServerInterfaceWrapper) CreateInvitation(w http.ResponseWriter, r *http.Request) {
 
@@ -2495,6 +2808,60 @@ func (siw *ServerInterfaceWrapper) AcceptInvitation(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AcceptInvitation(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeInvitation operation middleware
+func (siw *ServerInterfaceWrapper) RevokeInvitation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RevokeInvitationParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeInvitation(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2711,6 +3078,51 @@ func (siw *ServerInterfaceWrapper) CreateOrganization(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListPermissions operation middleware
+func (siw *ServerInterfaceWrapper) ListPermissions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPermissionsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPermissions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProjects operation middleware
 func (siw *ServerInterfaceWrapper) ListProjects(w http.ResponseWriter, r *http.Request) {
 
@@ -2818,6 +3230,114 @@ func (siw *ServerInterfaceWrapper) CreateProject(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateProject(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProject operation middleware
+func (siw *ServerInterfaceWrapper) GetProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetProjectParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProject(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateProject operation middleware
+func (siw *ServerInterfaceWrapper) UpdateProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateProjectParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateProject(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3433,6 +3953,60 @@ func (siw *ServerInterfaceWrapper) CreateSite(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateSite operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateSiteParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSite(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWorkflows operation middleware
 func (siw *ServerInterfaceWrapper) ListWorkflows(w http.ResponseWriter, r *http.Request) {
 
@@ -3653,6 +4227,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/organizations", wrapper.CreateOrganization)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/permissions", wrapper.ListPermissions)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/roles", wrapper.ListRoles)
 	})
 	r.Group(func(r chi.Router) {
@@ -3665,16 +4242,28 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/members/{id}/revoke", wrapper.RevokeMember)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/invitations", wrapper.ListInvitations)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/invitations", wrapper.CreateInvitation)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/invitations/accept", wrapper.AcceptInvitation)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/invitations/{id}/revoke", wrapper.RevokeInvitation)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/projects", wrapper.ListProjects)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/projects", wrapper.CreateProject)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/projects/{id}", wrapper.GetProject)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/projects/{id}", wrapper.UpdateProject)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/projects/{id}/members", wrapper.SetProjectMembers)
@@ -3686,10 +4275,16 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/sites", wrapper.CreateSite)
 	})
 	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/sites/{id}", wrapper.UpdateSite)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/cost-categories", wrapper.ListCostCategories)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/cost-categories", wrapper.CreateCostCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/cost-categories/{id}", wrapper.UpdateCostCategory)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/budgets", wrapper.ListBudgets)
@@ -4317,6 +4912,86 @@ func (response CreateCostCategorydefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type UpdateCostCategoryRequestObject struct {
+	Id     Id `json:"id"`
+	Params UpdateCostCategoryParams
+	Body   *UpdateCostCategoryJSONRequestBody
+}
+
+type UpdateCostCategoryResponseObject interface {
+	VisitUpdateCostCategoryResponse(w http.ResponseWriter) error
+}
+
+type UpdateCostCategory200JSONResponse CostCategoryResponse
+
+func (response UpdateCostCategory200JSONResponse) VisitUpdateCostCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCostCategorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateCostCategorydefaultApplicationProblemPlusJSONResponse) VisitUpdateCostCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvitationsRequestObject struct {
+	Params ListInvitationsParams
+}
+
+type ListInvitationsResponseObject interface {
+	VisitListInvitationsResponse(w http.ResponseWriter) error
+}
+
+type ListInvitations200JSONResponse InvitationListResponse
+
+func (response ListInvitations200JSONResponse) VisitListInvitationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvitationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListInvitationsdefaultApplicationProblemPlusJSONResponse) VisitListInvitationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateInvitationRequestObject struct {
 	Params CreateInvitationParams
 	Body   *CreateInvitationJSONRequestBody
@@ -4385,6 +5060,46 @@ type AcceptInvitationdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AcceptInvitationdefaultApplicationProblemPlusJSONResponse) VisitAcceptInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeInvitationRequestObject struct {
+	Id     Id `json:"id"`
+	Params RevokeInvitationParams
+}
+
+type RevokeInvitationResponseObject interface {
+	VisitRevokeInvitationResponse(w http.ResponseWriter) error
+}
+
+type RevokeInvitation200JSONResponse InvitationResponse
+
+func (response RevokeInvitation200JSONResponse) VisitRevokeInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeInvitationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RevokeInvitationdefaultApplicationProblemPlusJSONResponse) VisitRevokeInvitationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -4593,6 +5308,45 @@ func (response CreateOrganizationdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type ListPermissionsRequestObject struct {
+	Params ListPermissionsParams
+}
+
+type ListPermissionsResponseObject interface {
+	VisitListPermissionsResponse(w http.ResponseWriter) error
+}
+
+type ListPermissions200JSONResponse PermissionListResponse
+
+func (response ListPermissions200JSONResponse) VisitListPermissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPermissionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListPermissionsdefaultApplicationProblemPlusJSONResponse) VisitListPermissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProjectsRequestObject struct {
 	Params ListProjectsParams
 }
@@ -4661,6 +5415,87 @@ type CreateProjectdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateProjectdefaultApplicationProblemPlusJSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectRequestObject struct {
+	Id     Id `json:"id"`
+	Params GetProjectParams
+}
+
+type GetProjectResponseObject interface {
+	VisitGetProjectResponse(w http.ResponseWriter) error
+}
+
+type GetProject200JSONResponse ProjectResponse
+
+func (response GetProject200JSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetProjectdefaultApplicationProblemPlusJSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectRequestObject struct {
+	Id     Id `json:"id"`
+	Params UpdateProjectParams
+	Body   *UpdateProjectJSONRequestBody
+}
+
+type UpdateProjectResponseObject interface {
+	VisitUpdateProjectResponse(w http.ResponseWriter) error
+}
+
+type UpdateProject200JSONResponse ProjectResponse
+
+func (response UpdateProject200JSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateProjectdefaultApplicationProblemPlusJSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -5087,6 +5922,47 @@ func (response CreateSitedefaultApplicationProblemPlusJSONResponse) VisitCreateS
 	return err
 }
 
+type UpdateSiteRequestObject struct {
+	Id     Id `json:"id"`
+	Params UpdateSiteParams
+	Body   *UpdateSiteJSONRequestBody
+}
+
+type UpdateSiteResponseObject interface {
+	VisitUpdateSiteResponse(w http.ResponseWriter) error
+}
+
+type UpdateSite200JSONResponse SiteResponse
+
+func (response UpdateSite200JSONResponse) VisitUpdateSiteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSitedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateSitedefaultApplicationProblemPlusJSONResponse) VisitUpdateSiteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListWorkflowsRequestObject struct {
 	Params ListWorkflowsParams
 }
@@ -5211,12 +6087,21 @@ type StrictServerInterface interface {
 	// CreateCostCategory Create a cost category
 	// (POST /cost-categories)
 	CreateCostCategory(ctx context.Context, request CreateCostCategoryRequestObject) (CreateCostCategoryResponseObject, error)
+	// UpdateCostCategory Edit a cost category
+	// (PATCH /cost-categories/{id})
+	UpdateCostCategory(ctx context.Context, request UpdateCostCategoryRequestObject) (UpdateCostCategoryResponseObject, error)
+	// ListInvitations List invitations that were neither accepted nor revoked
+	// (GET /invitations)
+	ListInvitations(ctx context.Context, request ListInvitationsRequestObject) (ListInvitationsResponseObject, error)
 	// CreateInvitation Invite an email address
 	// (POST /invitations)
 	CreateInvitation(ctx context.Context, request CreateInvitationRequestObject) (CreateInvitationResponseObject, error)
 	// AcceptInvitation Accept an invitation
 	// (POST /invitations/accept)
 	AcceptInvitation(ctx context.Context, request AcceptInvitationRequestObject) (AcceptInvitationResponseObject, error)
+	// RevokeInvitation Withdraw an invitation
+	// (POST /invitations/{id}/revoke)
+	RevokeInvitation(ctx context.Context, request RevokeInvitationRequestObject) (RevokeInvitationResponseObject, error)
 	// GetMe Current user and their active organizations
 	// (GET /me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -5232,12 +6117,21 @@ type StrictServerInterface interface {
 	// CreateOrganization Create an organization with the caller as its first tenant admin
 	// (POST /organizations)
 	CreateOrganization(ctx context.Context, request CreateOrganizationRequestObject) (CreateOrganizationResponseObject, error)
+	// ListPermissions What the caller may do in this organization
+	// (GET /permissions)
+	ListPermissions(ctx context.Context, request ListPermissionsRequestObject) (ListPermissionsResponseObject, error)
 	// ListProjects List visible projects
 	// (GET /projects)
 	ListProjects(ctx context.Context, request ListProjectsRequestObject) (ListProjectsResponseObject, error)
 	// CreateProject Create a project
 	// (POST /projects)
 	CreateProject(ctx context.Context, request CreateProjectRequestObject) (CreateProjectResponseObject, error)
+	// GetProject Get a project
+	// (GET /projects/{id})
+	GetProject(ctx context.Context, request GetProjectRequestObject) (GetProjectResponseObject, error)
+	// UpdateProject Rename, archive or reactivate a project
+	// (PATCH /projects/{id})
+	UpdateProject(ctx context.Context, request UpdateProjectRequestObject) (UpdateProjectResponseObject, error)
 	// SetProjectMembers Replace the members assigned to a project
 	// (PUT /projects/{id}/members)
 	SetProjectMembers(ctx context.Context, request SetProjectMembersRequestObject) (SetProjectMembersResponseObject, error)
@@ -5268,6 +6162,9 @@ type StrictServerInterface interface {
 	// CreateSite Add a site to a project
 	// (POST /sites)
 	CreateSite(ctx context.Context, request CreateSiteRequestObject) (CreateSiteResponseObject, error)
+	// UpdateSite Edit a site
+	// (PATCH /sites/{id})
+	UpdateSite(ctx context.Context, request UpdateSiteRequestObject) (UpdateSiteResponseObject, error)
 	// ListWorkflows Current published policy for each document type
 	// (GET /workflows)
 	ListWorkflows(ctx context.Context, request ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error)
@@ -5735,6 +6632,66 @@ func (sh *strictHandler) CreateCostCategory(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// UpdateCostCategory operation middleware
+func (sh *strictHandler) UpdateCostCategory(w http.ResponseWriter, r *http.Request, id Id, params UpdateCostCategoryParams) {
+	var request UpdateCostCategoryRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body UpdateCostCategoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCostCategory(ctx, request.(UpdateCostCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCostCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCostCategoryResponseObject); ok {
+		if err := validResponse.VisitUpdateCostCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListInvitations operation middleware
+func (sh *strictHandler) ListInvitations(w http.ResponseWriter, r *http.Request, params ListInvitationsParams) {
+	var request ListInvitationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListInvitations(ctx, request.(ListInvitationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListInvitations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListInvitationsResponseObject); ok {
+		if err := validResponse.VisitListInvitationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateInvitation operation middleware
 func (sh *strictHandler) CreateInvitation(w http.ResponseWriter, r *http.Request, params CreateInvitationParams) {
 	var request CreateInvitationRequestObject
@@ -5792,6 +6749,33 @@ func (sh *strictHandler) AcceptInvitation(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AcceptInvitationResponseObject); ok {
 		if err := validResponse.VisitAcceptInvitationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeInvitation operation middleware
+func (sh *strictHandler) RevokeInvitation(w http.ResponseWriter, r *http.Request, id Id, params RevokeInvitationParams) {
+	var request RevokeInvitationRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeInvitation(ctx, request.(RevokeInvitationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeInvitation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeInvitationResponseObject); ok {
+		if err := validResponse.VisitRevokeInvitationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5941,6 +6925,32 @@ func (sh *strictHandler) CreateOrganization(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// ListPermissions operation middleware
+func (sh *strictHandler) ListPermissions(w http.ResponseWriter, r *http.Request, params ListPermissionsParams) {
+	var request ListPermissionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPermissions(ctx, request.(ListPermissionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPermissions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPermissionsResponseObject); ok {
+		if err := validResponse.VisitListPermissionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListProjects operation middleware
 func (sh *strictHandler) ListProjects(w http.ResponseWriter, r *http.Request, params ListProjectsParams) {
 	var request ListProjectsRequestObject
@@ -5993,6 +7003,67 @@ func (sh *strictHandler) CreateProject(w http.ResponseWriter, r *http.Request, p
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateProjectResponseObject); ok {
 		if err := validResponse.VisitCreateProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProject operation middleware
+func (sh *strictHandler) GetProject(w http.ResponseWriter, r *http.Request, id Id, params GetProjectParams) {
+	var request GetProjectRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProject(ctx, request.(GetProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProjectResponseObject); ok {
+		if err := validResponse.VisitGetProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateProject operation middleware
+func (sh *strictHandler) UpdateProject(w http.ResponseWriter, r *http.Request, id Id, params UpdateProjectParams) {
+	var request UpdateProjectRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body UpdateProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateProject(ctx, request.(UpdateProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateProjectResponseObject); ok {
+		if err := validResponse.VisitUpdateProjectResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -6307,6 +7378,40 @@ func (sh *strictHandler) CreateSite(w http.ResponseWriter, r *http.Request, para
 	}
 }
 
+// UpdateSite operation middleware
+func (sh *strictHandler) UpdateSite(w http.ResponseWriter, r *http.Request, id Id, params UpdateSiteParams) {
+	var request UpdateSiteRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body UpdateSiteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateSite(ctx, request.(UpdateSiteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateSite")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateSiteResponseObject); ok {
+		if err := validResponse.VisitUpdateSiteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListWorkflows operation middleware
 func (sh *strictHandler) ListWorkflows(w http.ResponseWriter, r *http.Request, params ListWorkflowsParams) {
 	var request ListWorkflowsRequestObject
@@ -6372,91 +7477,103 @@ func (sh *strictHandler) PublishWorkflowVersion(w http.ResponseWriter, r *http.R
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"8//y8POCZ7YfjZL/PJ4+sYMv63GK1Pxu/n8DAA==",
+	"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",
+	"cgal9TxKf203fWQuJltPbFPdepxu6vH68f8GAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

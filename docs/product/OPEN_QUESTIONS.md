@@ -4,9 +4,9 @@ Each has a working default, so none blocks building. "Needed by" is when changin
 
 | # | Question | Default | Needed by |
 |---|---|---|---|
-| Q1 | How is a mistake in an **authorized invoice** corrected? The specification requires reversals but defines no flow. | Reverse it and enter a new one ([ADR 0015](../adr/0015-correcting-invoices-and-payments.md), proposed) | Slice 5 |
-| Q2 | How is a wrongly **recorded payment** corrected? | Reverse it with a reason (ADR 0015, proposed) | Slice 5 |
-| Q3 | Suppliers often charge **delivery separately**. How is it ordered and matched? | Extra charge lines ([ADR 0016](../adr/0016-delivery-charges.md), proposed) | Slice 4 |
+| Q1 | How is a mistake in an **authorized invoice** corrected? The specification requires reversals but defines no flow. | Reverse it and enter a new one ([ADR 0015](../adr/0015-correcting-invoices-and-payments.md)) | Slice 5 |
+| Q2 | How is a wrongly **recorded payment** corrected? | Reverse it with a reason (ADR 0015) | Slice 5 |
+| Q3 | Suppliers often charge **delivery separately**. How is it ordered and matched? | Extra charge lines ([ADR 0016](../adr/0016-delivery-charges.md)) | Slice 4 |
 | Q4 | Must budget increases need a second person? The specification says "approved adjustments" but defines no approval step. | Yes | Slice 3 |
 | Q5 | Should high-value requests need extra approvers? | No amount limits | Discovery |
 | Q6 | Who may create an organization? | Anyone with a verified email | Public launch |

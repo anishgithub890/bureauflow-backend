@@ -22,7 +22,10 @@ func validBodies(id string) map[string]object {
 		"SetMemberRoles":     {"roles": []string{"requester"}},
 		"CreateInvitation":   {"email": "x@example.test", "roles": []string{"requester"}},
 		"CreateProject":      {"code": "X1", "name": "X"},
-		"SetProjectMembers":  {"member_ids": []string{id}},
+		"SetProjectMembers":  {"version": 1, "member_ids": []string{id}},
+		"UpdateProject":      {"version": 1, "name": "X"},
+		"UpdateSite":         {"name": "X"},
+		"UpdateCostCategory": {"name": "X"},
 		"CreateSite":         {"project_id": id, "name": "X"},
 		"CreateCostCategory": {"name": "X"},
 
@@ -95,7 +98,7 @@ func TestEveryTenantRouteIsClosedToOutsiders(t *testing.T) {
 			tested++
 		}
 	}
-	assert.GreaterOrEqual(t, tested, 32)
+	assert.GreaterOrEqual(t, tested, 39)
 }
 
 // FR02, N01: inside one's own tenant, another tenant's IDs behave as if they did not exist.
@@ -109,13 +112,13 @@ func TestForeignIDsLookMissing(t *testing.T) {
 	for name, r := range map[string]response{
 		"set roles":       do("PUT", "/members/"+theirMember+"/roles", object{"roles": []string{"requester"}}),
 		"revoke":          do("POST", "/members/"+theirMember+"/revoke", nil),
-		"project members": do("PUT", "/projects/"+theirProject+"/members", object{"member_ids": []string{}}),
+		"project members": do("PUT", "/projects/"+theirProject+"/members", object{"version": 1, "member_ids": []string{}}),
 		"list sites":      do("GET", "/sites?project_id="+theirProject, nil),
 		"create site":     do("POST", "/sites", object{"project_id": theirProject, "name": "X"}),
 	} {
 		assert.Equal(t, 404, r.Status, name)
 	}
-	assign := do("PUT", "/projects/"+ownProject+"/members", object{"member_ids": []string{theirMember}})
+	assign := do("PUT", "/projects/"+ownProject+"/members", object{"version": 1, "member_ids": []string{theirMember}})
 	assert.Equal(t, 422, assign.Status)
 	assert.Empty(t, h.must(200, do("GET", "/audit-logs?entity_id="+theirProject, nil)).list())
 	assert.Len(t, h.must(200, do("GET", "/projects", nil)).list(), 1)

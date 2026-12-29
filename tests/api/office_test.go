@@ -40,7 +40,7 @@ func (o office) assign(members ...member) {
 	for i, m := range members {
 		ids[i] = m.ID
 	}
-	o.h.must(200, o.call(o.Admin, "PUT", "/projects/"+o.Project+"/members", object{"member_ids": ids}))
+	o.setMembers(o.Project, ids...)
 }
 
 func (o office) propose(amount int64) string {

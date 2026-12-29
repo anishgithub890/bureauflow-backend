@@ -1,23 +1,8 @@
-# API Plan for Slices 3b to 7
+# API Plan for Slices 4 to 7
 
-Status: proposed 2026-12-29. This lists every endpoint still to come. Exact schemas are added to [`openapi.yaml`](../../api/openapi.yaml) as the first step of each slice, so the frontend can start on them while the backend is built.
+Status: approved 2026-12-29. This lists every endpoint still to come. Exact schemas are added to [`openapi.yaml`](../../api/openapi.yaml) as the first step of each slice, so the frontend can start on them while the backend is built.
 
 All conventions of the current contract apply. **K** means the call needs an `Idempotency-Key`. **V** means the body carries the `version` it is based on.
-
-## Slice 3b: what the web app needs
-
-| Method and path | Permission | Notes |
-|---|---|---|
-| GET /permissions | any active member | The caller's own permissions and scopes, for menus and buttons |
-| GET /projects/{id} | project.read | Includes `members` (ID and name) for callers with `project.manage` |
-| PUT /projects/{id}/members | project.manage | V added: prevents two admins from overwriting each other |
-| PATCH /projects/{id} | project.manage | V. Name; archive or reactivate. The code never changes |
-| PATCH /sites/{id} | project.manage | Name, address, active |
-| PATCH /cost-categories/{id} | project.manage | Name, active |
-| GET /invitations | member.manage | Open invitations; never the token |
-| POST /invitations/{id}/revoke | member.manage | To send again, revoke and invite once more |
-
-`PUT /projects/{id}/members` changes its request body, which breaks the current frontend call. Both sides change together.
 
 ## Slice 4: supplier, quotation, purchase order
 

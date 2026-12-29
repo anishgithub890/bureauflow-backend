@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -37,6 +39,21 @@ func (a Actor) Can(permission Permission) bool {
 
 // OwnOnly reports whether the permission covers nothing beyond the actor's own documents.
 func (a Actor) OwnOnly(permission Permission) bool { return a.grants[permission] == Own }
+
+// Grant is one permission and how far it extends.
+type Grant struct {
+	Permission Permission
+	Reach      Reach
+}
+
+// Grants lists everything the actor may do, ordered by permission.
+func (a Actor) Grants() []Grant {
+	grants := make([]Grant, 0, len(a.grants))
+	for _, permission := range slices.Sorted(maps.Keys(a.grants)) {
+		grants = append(grants, Grant{Permission: permission, Reach: a.grants[permission]})
+	}
+	return grants
+}
 
 // Require returns a forbidden error unless the actor holds the permission.
 func (a Actor) Require(permission Permission) error {
@@ -71,12 +88,19 @@ func NewGuard(db *database.DB, members MembershipReader) *Guard {
 
 // Do runs work if the user is an active member holding permission.
 func (g *Guard) Do(ctx context.Context, scope database.Scope, permission Permission, work Work) error {
+	return g.DoAsMember(ctx, scope, func(ctx context.Context, tx pgx.Tx, actor Actor) error {
+		if err := actor.Require(permission); err != nil {
+			return err
+		}
+		return work(ctx, tx, actor)
+	})
+}
+
+// DoAsMember runs work for any active member. Use it only for what every member may see.
+func (g *Guard) DoAsMember(ctx context.Context, scope database.Scope, work Work) error {
 	return g.db.InTenantTx(ctx, scope, func(ctx context.Context, tx pgx.Tx) error {
 		actor, err := g.Load(ctx, tx, scope)
 		if err != nil {
-			return err
-		}
-		if err := actor.Require(permission); err != nil {
 			return err
 		}
 		return work(ctx, tx, actor)

@@ -1,6 +1,6 @@
 # ADR 0016: Delivery and similar charges are extra order lines
 
-Status: proposed · Date: 2026-12-29
+Status: accepted · Date: 2026-12-29
 
 ## Context
 Suppliers often charge delivery separately ([Q3](../product/OPEN_QUESTIONS.md)). Hiding it in unit prices would make every such invoice fail the zero-tolerance match.

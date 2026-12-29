@@ -55,13 +55,66 @@ func (h *Handler) SetProjectMembers(ctx context.Context, r openapi.SetProjectMem
 	if err != nil {
 		return nil, err
 	}
-	updated, err := h.service.SetMembers(ctx, principal.Scope(r.Params.XOrganizationId), r.Id, r.Body.MemberIds)
+	updated, err := h.service.SetMembers(ctx, principal.Scope(r.Params.XOrganizationId), r.Id, r.Body.Version, r.Body.MemberIds)
 	if err != nil {
 		return nil, err
 	}
-	project := toProject(updated)
-	project.MemberIds = &r.Body.MemberIds
-	return openapi.SetProjectMembers200JSONResponse{Data: project}, nil
+	return openapi.SetProjectMembers200JSONResponse{Data: toDetail(updated)}, nil
+}
+
+// GetProject implements openapi.StrictServerInterface.
+func (h *Handler) GetProject(ctx context.Context, r openapi.GetProjectRequestObject) (openapi.GetProjectResponseObject, error) {
+	principal, err := identity.FromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	project, err := h.service.Get(ctx, principal.Scope(r.Params.XOrganizationId), r.Id)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.GetProject200JSONResponse{Data: toDetail(project)}, nil
+}
+
+// UpdateProject implements openapi.StrictServerInterface.
+func (h *Handler) UpdateProject(ctx context.Context, r openapi.UpdateProjectRequestObject) (openapi.UpdateProjectResponseObject, error) {
+	principal, err := identity.FromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	changes := Changes{Name: r.Body.Name, Status: (*string)(r.Body.Status)}
+	updated, err := h.service.Update(ctx, principal.Scope(r.Params.XOrganizationId), r.Id, r.Body.Version, changes)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.UpdateProject200JSONResponse{Data: toDetail(updated)}, nil
+}
+
+// UpdateSite implements openapi.StrictServerInterface.
+func (h *Handler) UpdateSite(ctx context.Context, r openapi.UpdateSiteRequestObject) (openapi.UpdateSiteResponseObject, error) {
+	principal, err := identity.FromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	changes := Changes{Name: r.Body.Name, Address: r.Body.Address, IsActive: r.Body.IsActive}
+	site, err := h.service.UpdateSite(ctx, principal.Scope(r.Params.XOrganizationId), r.Id, changes)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.UpdateSite200JSONResponse{Data: toSite(site)}, nil
+}
+
+// UpdateCostCategory implements openapi.StrictServerInterface.
+func (h *Handler) UpdateCostCategory(ctx context.Context, r openapi.UpdateCostCategoryRequestObject) (openapi.UpdateCostCategoryResponseObject, error) {
+	principal, err := identity.FromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	changes := Changes{Name: r.Body.Name, IsActive: r.Body.IsActive}
+	category, err := h.service.UpdateCategory(ctx, principal.Scope(r.Params.XOrganizationId), r.Id, changes)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.UpdateCostCategory200JSONResponse{Data: toCategory(category)}, nil
 }
 
 // ListSites implements openapi.StrictServerInterface.
@@ -110,7 +163,7 @@ func (h *Handler) ListCostCategories(ctx context.Context, r openapi.ListCostCate
 	}
 	data := make([]openapi.CostCategory, len(categories))
 	for i, category := range categories {
-		data[i] = openapi.CostCategory{Id: category.ID, Name: category.Name, IsActive: category.IsActive}
+		data[i] = toCategory(category)
 	}
 	return openapi.ListCostCategories200JSONResponse{Data: data}, nil
 }
@@ -125,15 +178,30 @@ func (h *Handler) CreateCostCategory(ctx context.Context, r openapi.CreateCostCa
 	if err != nil {
 		return nil, err
 	}
-	return openapi.CreateCostCategory201JSONResponse{Data: openapi.CostCategory{
-		Id: created.ID, Name: created.Name, IsActive: created.IsActive,
-	}}, nil
+	return openapi.CreateCostCategory201JSONResponse{Data: toCategory(created)}, nil
 }
 
 func toProject(p store.LockProjectRow) openapi.Project {
-	return openapi.Project{Id: p.ID, Code: p.Code, Name: p.Name, Status: openapi.ProjectStatus(p.Status)}
+	return openapi.Project{Id: p.ID, Code: p.Code, Name: p.Name, Status: openapi.ProjectStatus(p.Status), Version: int(p.Version)}
+}
+
+func toDetail(d Detail) openapi.Project {
+	project := toProject(d.LockProjectRow)
+	if d.Members == nil {
+		return project
+	}
+	members := make([]openapi.ProjectMember, len(*d.Members))
+	for i, member := range *d.Members {
+		members[i] = openapi.ProjectMember{Id: member.ID, DisplayName: member.DisplayName}
+	}
+	project.Members = &members
+	return project
+}
+
+func toCategory(c store.ListCostCategoriesRow) openapi.CostCategory {
+	return openapi.CostCategory{Id: c.ID, Name: c.Name, IsActive: c.IsActive}
 }
 
 func toSite(s store.ListSitesRow) openapi.Site {
-	return openapi.Site{Id: s.ID, ProjectId: s.ProjectID, Name: s.Name, Address: &s.Address}
+	return openapi.Site{Id: s.ID, ProjectId: s.ProjectID, Name: s.Name, Address: &s.Address, IsActive: s.IsActive}
 }

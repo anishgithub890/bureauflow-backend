@@ -1,6 +1,6 @@
 # Low-Level Design: States, Transactions, Rules
 
-Status: slices 1 to 3 are approved and built. The details for slices 4 to 7 are proposed (2026-12-29). Endpoints are listed in the [API plan](API_PLAN.md), tables in the [database design](DATABASE_DESIGN.md).
+Status: slices 1 to 3b are approved and built. The details for slices 4 to 7 were approved on 2026-12-29 and are not built yet. Endpoints are listed in the [API plan](API_PLAN.md), tables in the [database design](DATABASE_DESIGN.md).
 
 ## 1. Lock order
 
@@ -249,6 +249,14 @@ A requester must also be assigned to the project. Creating a requisition on an u
 Nobody can change or revoke their own membership. Role changes, revocations and invitations take the organization lock and then read the caller's permissions again. The caller is therefore still an admin when the change commits, so an organization always keeps at least one admin, even if two admins remove each other at the same moment.
 
 An invitation works only while its sender is still an admin. Revoking a member also removes their roles and project assignments, so someone who returns starts from nothing.
+
+Open invitations can be listed and withdrawn. Withdrawing takes the organization lock, as accepting does, so only one of them can succeed.
+
+### Editing projects, sites and categories
+Nothing is deleted, because old documents refer to it. A project is archived, and a site or category is switched off. New requisitions and submissions then refuse it, while approvals already running continue. A project change needs the `version` it is based on, since replacing the member list could otherwise undo another admin's work.
+
+### Own permissions
+`GET /permissions` needs only an active membership. It helps the web app hide what a person cannot do and is never a security control.
 
 ### Separation of duties
 Checked on each document, whatever roles a person holds:

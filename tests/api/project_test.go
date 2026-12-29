@@ -21,7 +21,7 @@ func TestProjectVisibilityFollowsRoleAndAssignment(t *testing.T) {
 	engineer := acme.join(h.person("engineer"), "requester")
 	buyer := acme.join(h.person("buyer"), "procurement_officer")
 	mine, other := acme.project("MINE"), acme.project("OTHER")
-	h.must(200, acme.call(acme.Admin, "PUT", "/projects/"+mine+"/members", object{"member_ids": []string{engineer.ID}}))
+	acme.setMembers(mine, engineer.ID)
 	h.must(201, acme.call(acme.Admin, "POST", "/sites", object{"project_id": mine, "name": "Tower A", "address": "Dubai"}))
 
 	seen := h.must(200, acme.call(engineer.person, "GET", "/projects", nil)).list()
@@ -37,7 +37,7 @@ func TestProjectVisibilityFollowsRoleAndAssignment(t *testing.T) {
 		assert.Equal(t, 403, acme.call(p, "POST", "/projects", object{"code": "NEW", "name": "New"}).Status)
 		assert.Equal(t, 403, acme.call(p, "GET", "/audit-logs", nil).Status)
 	}
-	h.must(200, acme.call(acme.Admin, "PUT", "/projects/"+mine+"/members", object{"member_ids": []string{}}))
+	acme.setMembers(mine)
 	assert.Empty(t, h.must(200, acme.call(engineer.person, "GET", "/projects", nil)).list(), "assignment removed")
 }
 

@@ -1,6 +1,6 @@
 # ADR 0015: Correct invoices and payments by reversing them
 
-Status: proposed · Date: 2026-12-29
+Status: accepted · Date: 2026-12-29
 
 ## Context
 The specification forbids destructive edits but defines no way to correct an authorized invoice or a wrongly recorded payment ([Q1 and Q2](../product/OPEN_QUESTIONS.md)). Mistakes will happen, so both need a way out before slice 5.
