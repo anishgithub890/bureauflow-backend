@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"github.com/exaring/otelpgx"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -55,6 +56,7 @@ func Open(ctx context.Context, url string, maxConns int32) (*DB, error) {
 		return nil, fmt.Errorf("parse database URL: %w", err)
 	}
 	cfg.MaxConns = maxConns
+	cfg.ConnConfig.Tracer = otelpgx.NewTracer() // records queries, but not their values
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("create connection pool: %w", err)
@@ -69,6 +71,9 @@ func Open(ctx context.Context, url string, maxConns int32) (*DB, error) {
 
 // Close waits for connections in use, then closes the pool.
 func (db *DB) Close() { db.pool.Close() }
+
+// Stats describes the use of the pool.
+func (db *DB) Stats() *pgxpool.Stat { return db.pool.Stat() }
 
 // Ping checks that the database answers.
 func (db *DB) Ping(ctx context.Context) error {

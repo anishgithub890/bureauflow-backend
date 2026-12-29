@@ -269,6 +269,8 @@ func TestRandomSettlementCanAlwaysBeFinished(t *testing.T) {
 	}
 	t.Log(done)
 	h.requireLedgerMatches(t)
+	differences, _, _ := h.worker().reconcile(w.ID)
+	assert.Empty(t, differences, "the nightly check agrees")
 	for _, step := range []string{"receive", "authorize", "reverse invoice", "pay"} {
 		assert.Positive(t, done[step], step)
 	}

@@ -21,3 +21,4 @@ All were accepted by the owner on 2026-12-29.
 | [0015](0015-correcting-invoices-and-payments.md) | Correct invoices and payments by reversing them |
 | [0016](0016-delivery-charges.md) | Delivery charges are extra order lines |
 | [0017](0017-file-storage-and-scanning.md) | SeaweedFS and ClamAV for attachments |
+| [0018](0018-monitoring.md) | Metrics with Prometheus, optional traces |

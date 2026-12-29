@@ -1,11 +1,12 @@
 .DEFAULT_GOAL := help
 GOLANGCI := golangci/golangci-lint:v2.16.0-alpine
 SQLC := sqlc/sqlc:1.32.0
+PROMETHEUS := prom/prometheus:v3.17.0
 TRIVY := aquasec/trivy:0.77.0
 TOOL := go tool -modfile=tools/go.mod
 CORE := $(shell go list ./internal/... ./migrations/... | grep -v -e /store$$ -e /openapi$$ | paste -sd, -)
 
-.PHONY: help setup dev migrate generate generate-check test test-short coverage lint vuln build scan token logs down
+.PHONY: help setup dev monitoring alerts-check migrate generate generate-check test test-short coverage lint vuln build scan token logs down
 
 help: ## List commands
 	@awk -F':.*## ' '/^[a-z-]+:.*## /{printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -16,6 +17,12 @@ setup: ## Create .env with random passwords (keeps an existing one)
 dev: setup ## Build and start everything, wait until healthy
 	docker compose up --build --detach --wait postgres redis mailpit keycloak storage scanner api worker
 	docker compose run --rm storage-setup
+
+monitoring: dev ## Also start dashboards, alerts and traces
+	OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 docker compose --profile monitoring up --detach --wait api worker prometheus alertmanager grafana jaeger
+
+alerts-check: ## Test the alert rules
+	docker run --rm -v "$(CURDIR)/infrastructure/monitoring":/rules:ro -w /rules --entrypoint promtool $(PROMETHEUS) test rules alerts_test.yml
 
 migrate: setup ## Apply pending migrations
 	docker compose run --build --rm migrate
@@ -56,4 +63,4 @@ logs: ## Follow logs
 	docker compose logs --follow
 
 down: ## Stop everything (data is kept)
-	docker compose down
+	docker compose --profile monitoring down

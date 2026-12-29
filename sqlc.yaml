@@ -164,3 +164,10 @@ sql:
       go:
         <<: *shared
         out: internal/attachment/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/operations.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/operations/store

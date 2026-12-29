@@ -357,9 +357,11 @@ Each document produces at most one reminder per rule and seven days of being lat
 
 **Search** (`q`) finds text anywhere in a document's number, texts or supplier name, ignoring case. It has no index: with row-level security on, PostgreSQL does not use a trigram index for it, and reading one tenant's 4,000 documents took about 4 ms. Measure again in slice 7.
 
-## 13. Operations (slice 7)
+## 13. Operations
 
-- **Metrics and traces:** request rate, errors and duration per route; pool use; outbox backlog and age; dead events; failed emails; scan queue; reconciliation differences; backup age. No tenant names or personal data in labels.
-- **Reconciliation:** nightly, per tenant. Compares the ledger with cached totals, counters with receipts and allocations, and paid totals with payments. It reports differences and never repairs them.
-- **Dead events:** `worker replay <event-id>` puts one back in the queue and writes an audit entry.
-- **Backups:** nightly encrypted dump stored away from the server. A restore script loads one into an empty database and runs the reconciliation; without that test a backup does not count.
+- **Metrics** are served at `/metrics` on a port of their own (`METRICS_ADDR`), which is never published. Requests are measured by method, route pattern and status. The worker reports the length, age and given-up items of each queue, the last success of each task, and reconciliation differences. No labels hold tenants, people or IDs.
+- **Traces** are recorded for requests only, and only if `OTEL_EXPORTER_OTLP_ENDPOINT` is set. A trace has the ID that the response header, the logs and the audit log show. SQL is recorded without its values.
+- **Alerts** are in `infrastructure/monitoring/rules`; each names its [runbook](../runbooks/README.md). `make alerts-check` proves that they fire, and that they stay quiet when all is well.
+- **Reconciliation** runs nightly and after each start, in one statement, so changes made meanwhile cannot look like differences. It checks the ledger, reservations, commitments and spend of budgets, the accepted and invoiced quantities of order lines, the allocated quantities of receipts, and paid totals. It reports differences and never repairs them.
+- **Dead events:** `worker replay <event-id> "<reason>"` puts one back in the queue and writes the reason to the tenant's audit log.
+- **Backups:** see slice 7b in the [plan](../README.md).

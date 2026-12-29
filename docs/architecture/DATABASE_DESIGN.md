@@ -108,13 +108,14 @@ Every table also has `id`, `organization_id`, `created_at`, tenant foreign keys,
 | attachments | parent as for comments, also receipts; `file_name`, `state`, random `object_key`, `size_bytes`, `sha256`, `content_type`, `rejection_reason`, `upload_expires_at`, `uploaded_by`. Row-level security lets the API only announce a file and mark it as uploaded. Only the worker can decide, once |
 | attachment_jobs | the next thing the worker must do with a file: `available_at`, `lease_token`, `attempts`, `last_error`. Deleted when nothing is left to do |
 
-### Migration for slice 7
-- Read grants for the worker's reconciliation.
+### Migration 9 (slice 7, built)
+
+Two functions for the worker, owned by `bf_definer`: `app.reconciliation_differences()` lists every stored total that does not equal the records behind it, and `app.files_waiting()` counts files not yet checked. They return record IDs and times, never amounts, so the worker still cannot read any. The earlier plan was to give the worker read rights on the amounts; this is stricter.
 
 `departments` appears in the specification but no workflow uses it, so it is left out until one does.
 
 ## 7. Operations
 
 - Migrations run as a separate job, never at API start-up.
-- Planned for slice 7: a daily job re-sums the ledger against cached totals and alerts on any difference.
+- The worker re-sums all totals each night and after each start, and an alert fires on any difference ([runbook](../runbooks/totals-differ.md)).
 - The worker deletes idempotency keys after 7 days and processed outbox rows after 30. Dead events stay until someone looks at them.

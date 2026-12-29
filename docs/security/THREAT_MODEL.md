@@ -36,7 +36,7 @@ An outsider; a user of another tenant; an insider trying to approve or pay their
 | T18 | CSRF and XSS | SameSite cookies, origin checks, output escaping in the BFF and UI | UI phase |
 | T19 | Server-side request forgery | The API fetches no user-supplied URL; Keycloak and SMTP hosts come from configuration | review |
 | T20 | Vulnerable dependency or image | Pinned versions; govulncheck and Trivy in CI | CI |
-| T21 | Misuse of the RLS-bypassing functions | Three functions, fixed `search_path`, minimal grants, review required | N02 |
+| T21 | Misuse of the RLS-bypassing functions | Few functions, fixed `search_path`, minimal grants, review required. Those for monitoring return record IDs but no amounts, and only the worker may call them | N02 |
 | T22 | Budget balance revealed to someone without access | The error shows only the shortfall unless the actor has `budget.read` | N11 |
 | T23 | Spreadsheet formula hidden in a request and run by whoever opens an export | Formula signs neutralised in CSV files; every download audited | N14 |
 | T24 | Changing supplier details after approval | Printed details are fixed at issue; supplier changes are audited. **No bank details are stored** | N12 |

@@ -70,7 +70,7 @@ func startStorage(t *testing.T) (api, worker *storage.Client) {
 		t.Skip("needs Docker")
 	}
 	storageOnce.Do(func() {
-		keys := setting(t, `(?s)content: \|\n(.*)$`)
+		keys := setting(t, `(?s)storage-keys:[^\n]*\n    content: \|\n(.*?\n      \]\})`)
 		keys = regexp.MustCompile(`\$\{STORAGE_API_SECRET[^}]*\}`).ReplaceAllString(keys, apiSecret)
 		keys = regexp.MustCompile(`\$\{STORAGE_WORKER_SECRET[^}]*\}`).ReplaceAllString(keys, workerSecret)
 		storageAddr = run(t, testcontainers.ContainerRequest{

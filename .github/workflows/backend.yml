@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [lint, coverage, vuln, generate-check, scan]
+        target: [lint, coverage, vuln, generate-check, scan, alerts-check]
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-go@v7.1.0

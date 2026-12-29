@@ -1,0 +1,65 @@
+# Each alert names the runbook that says what to do. Tested by alerts_test.yml.
+groups:
+  - name: application
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 3m
+        labels: { severity: page }
+        annotations: { summary: "{{ $labels.service }} does not answer", runbook: docs/runbooks/outage.md }
+      - alert: RequestsFail
+        expr: >
+          sum(rate(http_request_duration_seconds_count{service="api",status=~"5.."}[5m]))
+          / sum(rate(http_request_duration_seconds_count{service="api"}[5m])) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: "{{ $value | humanizePercentage }} of requests fail", runbook: docs/runbooks/outage.md }
+      - alert: RequestsSlow
+        expr: >
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service="api",route!="/readyz"}[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "One request in twenty takes over {{ $value | humanizeDuration }}", runbook: docs/runbooks/outage.md }
+      - alert: DatabaseConnectionsShort
+        expr: rate(db_pool_wait_seconds_total[5m]) > 0.5
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.service }} waits for database connections", runbook: docs/runbooks/outage.md }
+
+  - name: background work
+    rules:
+      - alert: QueueStuck
+        expr: bureauflow_queue_oldest_seconds > 900
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "The oldest of the waiting {{ $labels.queue }} is {{ $value | humanizeDuration }} old", runbook: docs/runbooks/stuck-work.md }
+      - alert: QueueNotMeasured
+        expr: absent(bureauflow_queue_waiting)
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "The worker cannot measure its queues", runbook: docs/runbooks/stuck-work.md }
+      - alert: EventsGivenUp
+        expr: bureauflow_queue_dead{queue="events"} > 0
+        labels: { severity: warning }
+        annotations: { summary: "{{ $value }} events were given up; people were not notified", runbook: docs/runbooks/stuck-work.md }
+      - alert: EmailsGivenUp # some addresses never work, so only new ones count
+        expr: delta(bureauflow_queue_dead{queue="emails"}[1h]) > 0
+        labels: { severity: warning }
+        annotations: { summary: "Emails were given up in the last hour", runbook: docs/runbooks/stuck-work.md }
+      - alert: TaskFails
+        expr: time() - bureauflow_task_last_success_timestamp_seconds{task!="reconcile totals"} > 1800
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "Nothing succeeded lately: {{ $labels.task }}", runbook: docs/runbooks/stuck-work.md }
+
+  - name: correctness
+    rules:
+      - alert: TotalsDiffer
+        expr: bureauflow_reconciliation_differences > 0
+        labels: { severity: page }
+        annotations: { summary: "{{ $value }} totals differ: {{ $labels.check }}", runbook: docs/runbooks/totals-differ.md }
+      - alert: TotalsNotChecked # nightly, so 25 hours; the time is 0 until the first success
+        expr: time() - bureauflow_task_last_success_timestamp_seconds{task="reconcile totals"} > 90000
+        for: 15m
+        labels: { severity: warning }
+        annotations: { summary: "The totals were not checked for over a day", runbook: docs/runbooks/totals-differ.md }

@@ -27,10 +27,13 @@ const (
 type ReadyFunc func(ctx context.Context) error
 
 // NewRouter returns a router with the standard middleware and health endpoints.
-// /healthz means "the process runs"; /readyz means "send it traffic".
-func NewRouter(logger *slog.Logger, ready ReadyFunc) *chi.Mux {
+// /healthz means "the process runs"; /readyz means "send it traffic". The observers see
+// every request, with its trace ID and including those that panic.
+func NewRouter(logger *slog.Logger, ready ReadyFunc, observers ...func(http.Handler) http.Handler) *chi.Mux {
 	router := chi.NewRouter()
-	router.Use(withTraceID, logRequests(logger), recoverPanics(logger), limitRequests)
+	router.Use(withTraceID)
+	router.Use(observers...)
+	router.Use(logRequests(logger), recoverPanics(logger), limitRequests)
 	router.NotFound(func(w http.ResponseWriter, r *http.Request) {
 		WriteProblem(w, r, http.StatusNotFound, "not_found", "")
 	})

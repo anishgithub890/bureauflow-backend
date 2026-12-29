@@ -10,6 +10,7 @@ The architecture for all slices was approved on 2026-12-29. **Built so far: slic
 | [API contract](../api/openapi.yaml) | Endpoints that exist today |
 | [API plan](architecture/API_PLAN.md) | Endpoints still to come, by slice |
 | [ADRs](adr/README.md) | Why each choice was made |
+| [Runbooks](runbooks/README.md) | What to do when an alert fires |
 | [Threat model](security/THREAT_MODEL.md) | What can go wrong and what stops it |
 | [Test matrix](architecture/TEST_MATRIX.md) | How each requirement will be proven |
 | [Open questions](product/OPEN_QUESTIONS.md) | Decisions still needed |

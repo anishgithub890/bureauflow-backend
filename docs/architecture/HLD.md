@@ -58,7 +58,8 @@ Code lives in `internal/<module>`. A module may use only the public interface of
 | activity | comments; reads the timeline from the audit log | requisition, purchaseorder, invoice |
 | attachment | attachments and the queue of files to check | requisition, purchaseorder, receiving, invoice |
 | audit | audit log | – |
-| reporting | nothing | read-only SQL across modules (the one exception) |
+| operations | nothing; measures queues, checks totals, replays events | audit; read-only SQL across modules |
+| reporting | nothing | read-only SQL across modules |
 
 All modules may use `authorization`, `audit` and `platform/*`.
 
@@ -102,7 +103,7 @@ From slice 3 on, services return the generated API types. A replayed request mus
 | idempotency | Store and replay responses ([ADR 0009](../adr/0009-idempotency.md)) |
 | outbox | Append, claim, retry, dead-letter |
 | money | Fils and quantity types, rounding |
-| cache, telemetry | Rate limits; logs, metrics, traces |
+| ratelimit, telemetry | Rate limits; metrics and traces |
 | storage, scanner | Object storage; ClamAV |
 
 `idempotency` and `money` are additions to the specification's package list.

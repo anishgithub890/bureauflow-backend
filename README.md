@@ -27,8 +27,10 @@ Emails, such as invitations, arrive at http://localhost:8025. Keycloak's admin c
 
 If a port is taken, change it in `.env`. `make down` stops everything and keeps the data.
 
+`make monitoring` also starts dashboards (http://localhost:3001, user `admin`, password in `.env`), alerts (sent to the same local mailbox) and traces (http://localhost:16686). It needs about 500 MB more memory. What to do when something goes wrong is in the [runbooks](docs/runbooks/README.md).
+
 ## Work on it
-Run `make` to list all commands. Before pushing: `make lint coverage vuln generate`.
+Run `make` to list all commands. Before pushing: `make lint coverage vuln generate alerts-check`.
 
 | Path | Content |
 |---|---|

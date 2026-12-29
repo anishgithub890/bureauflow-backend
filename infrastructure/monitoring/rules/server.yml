@@ -1,0 +1,19 @@
+# Only for a real server, where these numbers exist.
+groups:
+  - name: server
+    rules:
+      - alert: BackupMissing
+        expr: time() - bureauflow_backup_last_success_timestamp_seconds > 93600 or absent(bureauflow_backup_last_success_timestamp_seconds)
+        for: 15m
+        labels: { severity: page }
+        annotations: { summary: "No backup succeeded in the last 26 hours", runbook: docs/runbooks/backup-and-restore.md }
+      - alert: DiskAlmostFull
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 10m
+        labels: { severity: page }
+        annotations: { summary: "Only {{ $value | humanizePercentage }} of the disk is free", runbook: docs/runbooks/outage.md }
+      - alert: MemoryShort
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.1
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Only {{ $value | humanizePercentage }} of the memory is free", runbook: docs/runbooks/outage.md }

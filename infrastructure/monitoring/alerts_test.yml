@@ -1,0 +1,76 @@
+# promtool test rules alerts_test.yml
+rule_files: [rules/application.yml, rules/server.yml]
+evaluation_interval: 1m
+tests:
+  - name: everything is fine
+    interval: 1m
+    input_series:
+      - { series: 'up{service="api"}', values: '1x120' }
+      - { series: 'http_request_duration_seconds_count{service="api",status="200"}', values: '0+600x120' }
+      - { series: 'http_request_duration_seconds_count{service="api",status="500"}', values: '0+6x120' }
+      - { series: 'http_request_duration_seconds_bucket{service="api",le="0.2"}', values: '0+600x120' }
+      - { series: 'http_request_duration_seconds_bucket{service="api",le="+Inf"}', values: '0+606x120' }
+      - { series: 'db_pool_wait_seconds_total{service="api"}', values: '0+6x120' }
+      - { series: 'bureauflow_queue_waiting{queue="events"}', values: '3x120' }
+      - { series: 'bureauflow_queue_oldest_seconds{queue="events"}', values: '800x120' }
+      - { series: 'bureauflow_queue_dead{queue="events"}', values: '0x120' }
+      - { series: 'bureauflow_queue_dead{queue="emails"}', values: '4x120' }
+      - { series: 'bureauflow_task_last_success_timestamp_seconds{task="send emails"}', values: '0+60x120' }
+      - { series: 'bureauflow_task_last_success_timestamp_seconds{task="reconcile totals"}', values: '1x120' }
+      - { series: 'bureauflow_reconciliation_differences{check="budget_ledger"}', values: '0x120' }
+      - { series: 'bureauflow_backup_last_success_timestamp_seconds', values: '1x120' }
+      - { series: 'node_filesystem_avail_bytes{mountpoint="/"}', values: '20x120' }
+      - { series: 'node_filesystem_size_bytes{mountpoint="/"}', values: '100x120' }
+    alert_rule_test:
+      - { eval_time: 110m, alertname: ServiceDown }
+      - { eval_time: 110m, alertname: RequestsFail }
+      - { eval_time: 110m, alertname: RequestsSlow }
+      - { eval_time: 110m, alertname: DatabaseConnectionsShort }
+      - { eval_time: 110m, alertname: QueueStuck }
+      - { eval_time: 110m, alertname: QueueNotMeasured }
+      - { eval_time: 110m, alertname: EventsGivenUp }
+      - { eval_time: 110m, alertname: EmailsGivenUp }
+      - { eval_time: 110m, alertname: TaskFails }
+      - { eval_time: 110m, alertname: TotalsDiffer }
+      - { eval_time: 110m, alertname: TotalsNotChecked }
+      - { eval_time: 110m, alertname: BackupMissing }
+      - { eval_time: 110m, alertname: DiskAlmostFull }
+
+  - name: everything is broken
+    interval: 1m
+    input_series:
+      - { series: 'up{service="api"}', values: '0x120' }
+      - { series: 'http_request_duration_seconds_count{service="api",status="200"}', values: '0+600x120' }
+      - { series: 'http_request_duration_seconds_count{service="api",status="500"}', values: '0+60x120' }
+      - { series: 'http_request_duration_seconds_bucket{service="api",le="1"}', values: '0+300x120' }
+      - { series: 'http_request_duration_seconds_bucket{service="api",le="5"}', values: '0+660x120' }
+      - { series: 'http_request_duration_seconds_bucket{service="api",le="+Inf"}', values: '0+660x120' }
+      - { series: 'db_pool_wait_seconds_total{service="api"}', values: '0+60x120' }
+      - { series: 'bureauflow_queue_oldest_seconds{queue="files"}', values: '1000x120' }
+      - { series: 'bureauflow_queue_dead{queue="events"}', values: '2x120' }
+      - { series: 'bureauflow_queue_dead{queue="emails"}', values: '4x80 5x40' }
+      - { series: 'bureauflow_task_last_success_timestamp_seconds{task="send emails"}', values: '1x120' }
+      - { series: 'bureauflow_task_last_success_timestamp_seconds{task="reconcile totals"}', values: '-90000x120' }
+      - { series: 'bureauflow_reconciliation_differences{check="budget_ledger"}', values: '1x120' }
+      - { series: 'node_filesystem_avail_bytes{mountpoint="/"}', values: '10x120' }
+      - { series: 'node_filesystem_size_bytes{mountpoint="/"}', values: '100x120' }
+      - { series: 'node_memory_MemAvailable_bytes', values: '5x120' }
+      - { series: 'node_memory_MemTotal_bytes', values: '100x120' }
+    promql_expr_test:
+      - expr: count by (alertname) (ALERTS{alertstate="firing"})
+        eval_time: 110m
+        exp_samples:
+          - { labels: '{alertname="ServiceDown"}', value: 1 }
+          - { labels: '{alertname="RequestsFail"}', value: 1 }
+          - { labels: '{alertname="RequestsSlow"}', value: 1 }
+          - { labels: '{alertname="DatabaseConnectionsShort"}', value: 1 }
+          - { labels: '{alertname="QueueStuck"}', value: 1 }
+          - { labels: '{alertname="QueueNotMeasured"}', value: 1 }
+          - { labels: '{alertname="EventsGivenUp"}', value: 1 }
+          - { labels: '{alertname="EmailsGivenUp"}', value: 1 }
+          - { labels: '{alertname="TaskFails"}', value: 1 }
+          - { labels: '{alertname="TotalsDiffer"}', value: 1 }
+          - { labels: '{alertname="TotalsNotChecked"}', value: 1 }
+          - { labels: '{alertname="BackupMissing"}', value: 1 }
+          - { labels: '{alertname="DiskAlmostFull"}', value: 1 }
+          - { labels: '{alertname="MemoryShort"}', value: 1 }

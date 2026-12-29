@@ -12,6 +12,7 @@ import (
 type Service struct {
 	DatabaseURL string     `env:"DATABASE_URL,required,notEmpty"`
 	HTTPAddr    string     `env:"HTTP_ADDR" envDefault:":8080"`
+	MetricsAddr string     `env:"METRICS_ADDR"` // no metrics without it; never publish this port
 	LogLevel    slog.Level `env:"LOG_LEVEL" envDefault:"INFO"`
 	DBMaxConns  int32      `env:"DB_MAX_CONNS" envDefault:"10"`
 }
