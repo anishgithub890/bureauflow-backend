@@ -1,6 +1,7 @@
 {
   "realm": "bureauflow",
   "enabled": true,
+  "loginTheme": "bureauflow",
   "sslRequired": "external",
   "registrationAllowed": true,
   "verifyEmail": true,

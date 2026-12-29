@@ -70,7 +70,9 @@ services:
       KEYCLOAK_WEB_SECRET: ${KEYCLOAK_WEB_SECRET:?run make setup}
       DEV_USER_PASSWORD: ${DEV_USER_PASSWORD:?run make setup}
     ports: ["127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"]
-    volumes: ["./infrastructure/docker/keycloak:/opt/keycloak/data/import:ro"]
+    volumes:
+      - ./infrastructure/docker/keycloak:/opt/keycloak/data/import:ro
+      - ./infrastructure/docker/keycloak-themes:/opt/keycloak/themes:ro # copied from bureauflow-frontend/keycloak-theme
     healthcheck:
       # The image has bash but no curl.
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]

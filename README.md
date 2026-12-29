@@ -40,6 +40,6 @@ Run `make` to list all commands. Before pushing: `make lint coverage vuln genera
 | `queries` | SQL queries, one file per module |
 | `tests` | All tests, one folder per package, plus the `dbtest` helper |
 | `migrations` | Database changes, in order; never edit one that has been released |
-| `infrastructure/docker` | Local setup: database roles (created on first start only) and the Keycloak realm |
+| `infrastructure/docker` | Local setup: database roles (created on first start only) and the Keycloak realm. `keycloak-themes` is a copy of `keycloak-theme/bureauflow` in the frontend repository; change it there |
 
 Changing a password in `.env` after the first start does not change it in the existing database.
