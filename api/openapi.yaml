@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: BureauFlow API
-  version: 0.4.0
+  version: 0.5.0
   description: |
-    Exact contract for slices 2 to 5 (identity, tenancy, projects, budgets, requisitions, approvals, suppliers, quotations, purchase orders, receipts, invoices, payments).
+    Exact contract for slices 2 to 6a (identity, tenancy, projects, budgets, requisitions, approvals, suppliers, quotations, purchase orders, receipts, invoices, payments, notifications, comments, timelines, reports).
     Later slices add their paths before they are built.
 
     - Money is an integer number of fils. Quantities are decimal strings.
@@ -358,6 +358,7 @@ paths:
       parameters:
         - { name: state, in: query, schema: { $ref: '#/components/schemas/RequisitionState' } }
         - { name: project_id, in: query, schema: { type: string, format: uuid } }
+        - { name: q, in: query, description: Part of the number or justification, schema: { type: string, minLength: 1, maxLength: 100 } }
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/Limit' }
       responses:
@@ -548,6 +549,7 @@ paths:
         - { name: project_id, in: query, schema: { type: string, format: uuid } }
         - { name: supplier_id, in: query, schema: { type: string, format: uuid } }
         - { name: requisition_id, in: query, schema: { type: string, format: uuid } }
+        - { name: q, in: query, description: Part of the order or requisition number or the supplier name, schema: { type: string, minLength: 1, maxLength: 100 } }
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/Limit' }
       responses:
@@ -815,6 +817,7 @@ paths:
         - { name: supplier_id, in: query, schema: { type: string, format: uuid } }
         - { name: purchase_order_id, in: query, schema: { type: string, format: uuid } }
         - { name: project_id, in: query, schema: { type: string, format: uuid } }
+        - { name: q, in: query, description: Part of the invoice or order number or the supplier name, schema: { type: string, minLength: 1, maxLength: 100 } }
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/Limit' }
       responses:
@@ -939,6 +942,227 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonRequired' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /notifications:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    get:
+      tags: [notification]
+      operationId: listNotifications
+      summary: The caller's own notifications in this organization
+      parameters:
+        - { name: unread, in: query, description: Only those not read yet, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationListResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /notifications/{id}/read:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    post:
+      tags: [notification]
+      operationId: readNotification
+      summary: Mark one as read
+      description: Repeating it changes nothing.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /notifications/read-all:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    post:
+      tags: [notification]
+      operationId: readAllNotifications
+      summary: Mark all of the caller's notifications as read
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReadAllResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /requisitions/{id}/comments:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [activity]
+      operationId: listRequisitionComments
+      summary: Comments on the requisition
+      description: For everyone who may read the requisition.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CommentListResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [activity]
+      operationId: createRequisitionComment
+      summary: Comment on the requisition
+      description: For everyone who may read the requisition. Comments cannot be edited or deleted.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CommentInput' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/CommentResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /requisitions/{id}/timeline:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [activity]
+      operationId: listRequisitionTimeline
+      summary: Who did what to the requisition, and when
+      description: For everyone who may read the requisition. Contains no amounts.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TimelineResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /purchase-orders/{id}/comments:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [activity]
+      operationId: listPurchaseOrderComments
+      summary: Comments on the purchase order
+      description: For everyone who may read the purchase order.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CommentListResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [activity]
+      operationId: createPurchaseOrderComment
+      summary: Comment on the purchase order
+      description: For everyone who may read the purchase order. Comments cannot be edited or deleted.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CommentInput' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/CommentResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /purchase-orders/{id}/timeline:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [activity]
+      operationId: listPurchaseOrderTimeline
+      summary: Who did what to the purchase order, and when
+      description: For everyone who may read the purchase order. Contains no amounts.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TimelineResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /invoices/{id}/comments:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [activity]
+      operationId: listInvoiceComments
+      summary: Comments on the invoice
+      description: For everyone who may read the invoice.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CommentListResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [activity]
+      operationId: createInvoiceComment
+      summary: Comment on the invoice
+      description: For everyone who may read the invoice. Comments cannot be edited or deleted.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CommentInput' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/CommentResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /invoices/{id}/timeline:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }, { $ref: '#/components/parameters/Id' }]
+    get:
+      tags: [activity]
+      operationId: listInvoiceTimeline
+      summary: Who did what to the invoice, and when
+      description: For everyone who may read the invoice. Contains no amounts.
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TimelineResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /dashboard/summary:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    get:
+      tags: [report]
+      operationId: getDashboard
+      summary: Key figures of what the caller may see
+      description: Each section needs its own read permission and is left out without it.
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DashboardResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /reports/spend:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    get:
+      tags: [report]
+      operationId: getSpendReport
+      summary: Budget and spending by project and cost category
+      description: Needs budget.read. More than 10,000 rows return 422 report_too_large; choose a project.
+      parameters:
+        - { name: project_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SpendReportResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /reports/overdue:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    get:
+      tags: [report]
+      operationId: getOverdueReport
+      summary: Late approvals, requests and deliveries
+      description: |
+        Shows only documents the caller may read. A section is left out if the caller may read none of its document types.
+        An approval is late after two days, an approved request after its required date, a delivery after its delivery date.
+        Each section lists the 100 oldest and the total.
+      parameters:
+        - { name: project_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OverdueReportResponse' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /reports/spend.csv:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    get:
+      tags: [report]
+      operationId: exportSpendReport
+      summary: The spend report as a file
+      description: At most 10,000 rows, otherwise 422 report_too_large. Each download is audited.
+      parameters:
+        - { name: project_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: UTF-8 with a byte order mark, so that spreadsheets show all names correctly
+          headers: { Content-Disposition: { schema: { type: string } } }
+          content: { text/csv: { schema: { type: string, format: binary } } }
+        default: { $ref: '#/components/responses/Problem' }
+
+  /reports/overdue.csv:
+    parameters: [{ $ref: '#/components/parameters/OrganizationId' }]
+    get:
+      tags: [report]
+      operationId: exportOverdueReport
+      summary: The overdue report as a file
+      description: At most 10,000 rows, otherwise 422 report_too_large. Each download is audited.
+      parameters:
+        - { name: project_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: UTF-8 with a byte order mark, so that spreadsheets show all names correctly
+          headers: { Content-Disposition: { schema: { type: string } } }
+          content: { text/csv: { schema: { type: string, format: binary } } }
         default: { $ref: '#/components/responses/Problem' }
 
 components:
@@ -1810,3 +2034,154 @@ components:
         reversal: { $ref: '#/components/schemas/Reversal' }
     PaymentResponse: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/Payment' } } }
     PaymentListResponse: { type: object, required: [data, meta], properties: { data: { type: array, items: { $ref: '#/components/schemas/Payment' } }, meta: { $ref: '#/components/schemas/PageMeta' } } }
+
+    NotificationKind:
+      type: string
+      enum: [APPROVAL_NEEDED, APPROVED, REJECTED, READY_TO_ORDER, BUDGET_CHANGE_PROPOSED, BUDGET_CHANGE_APPROVED, BUDGET_CHANGE_REJECTED, ORDER_PLACED, ORDER_ISSUED, GOODS_RECEIVED, INVOICE_EXCEPTION, INVOICE_AUTHORIZED, APPROVAL_OVERDUE, REQUEST_OVERDUE, DELIVERY_OVERDUE]
+    NotificationSubject: { type: string, enum: [REQUISITION, PURCHASE_ORDER, INVOICE, BUDGET] }
+    Notification:
+      type: object
+      required: [id, kind, title, subject_type, subject_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/NotificationKind' }
+        title: { type: string, description: Never contains amounts, example: Requisition PR-2027-000012 needs your approval }
+        subject_type: { $ref: '#/components/schemas/NotificationSubject' }
+        subject_id: { type: string, format: uuid, description: The document to open }
+        read_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+    NotificationMeta:
+      type: object
+      required: [unread_count]
+      properties:
+        next_cursor: { type: string, nullable: true }
+        unread_count: { type: integer }
+    NotificationResponse: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/Notification' } } }
+    NotificationListResponse: { type: object, required: [data, meta], properties: { data: { type: array, items: { $ref: '#/components/schemas/Notification' } }, meta: { $ref: '#/components/schemas/NotificationMeta' } } }
+    ReadAllResult:
+      type: object
+      required: [read_count]
+      properties: { read_count: { type: integer, description: How many were unread } }
+    ReadAllResponse: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/ReadAllResult' } } }
+
+    CommentInput:
+      type: object
+      required: [body]
+      properties: { body: { type: string, minLength: 1, maxLength: 2000 } }
+    Comment:
+      type: object
+      required: [id, body, author, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string, description: Plain text written by a member }
+        author: { $ref: '#/components/schemas/UserRef' }
+        created_at: { type: string, format: date-time }
+    CommentResponse: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/Comment' } } }
+    CommentListResponse: { type: object, required: [data, meta], properties: { data: { type: array, items: { $ref: '#/components/schemas/Comment' } }, meta: { $ref: '#/components/schemas/PageMeta' } } }
+    TimelineEntry:
+      type: object
+      required: [id, action, entity_type, entity_id, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string, example: requisition.submit }
+        entity_type: { type: string, description: 'The document itself, or an approval task, receipt or payment of it', example: requisition }
+        entity_id: { type: string, format: uuid }
+        actor: { $ref: '#/components/schemas/UserRef' }
+        step: { type: string, description: Name of the approval step }
+        decision: { type: string, enum: [APPROVED, REJECTED] }
+        reason: { type: string }
+        created_at: { type: string, format: date-time }
+    TimelineResponse: { type: object, required: [data, meta], properties: { data: { type: array, items: { $ref: '#/components/schemas/TimelineEntry' } }, meta: { $ref: '#/components/schemas/PageMeta' } } }
+
+    BudgetFigures:
+      type: object
+      required: [allocated_minor, reserved_minor, committed_minor, spent_minor, available_minor]
+      properties:
+        allocated_minor: { $ref: '#/components/schemas/Money' }
+        reserved_minor: { $ref: '#/components/schemas/Money' }
+        committed_minor: { $ref: '#/components/schemas/Money' }
+        spent_minor: { $ref: '#/components/schemas/Money' }
+        available_minor: { $ref: '#/components/schemas/Money' }
+    RequestFigures:
+      type: object
+      required: [in_review_count, late_count, approval_time]
+      properties:
+        in_review_count: { type: integer }
+        late_count: { type: integer, description: Approved, but not ordered by the required date }
+        approval_time: { $ref: '#/components/schemas/ApprovalTime' }
+    ApprovalTime:
+      type: object
+      description: From submission to the final approval, for requisitions approved in the last 90 days. The times are missing if there were none.
+      required: [approved_count]
+      properties:
+        approved_count: { type: integer }
+        average_minutes: { type: integer }
+        median_minutes: { type: integer }
+        p90_minutes: { type: integer, description: Nine of ten were at least this fast }
+    OrderFigures:
+      type: object
+      required: [open_count, open_commitment_minor, late_delivery_count]
+      properties:
+        open_count: { type: integer, description: 'Issued, not closed or cancelled' }
+        open_commitment_minor: { allOf: [{ $ref: '#/components/schemas/Money' }], description: Ordered but not invoiced yet }
+        late_delivery_count: { type: integer }
+    InvoiceFigures:
+      type: object
+      required: [exception_count]
+      properties: { exception_count: { type: integer, description: Invoices that do not match their order } }
+    Dashboard:
+      type: object
+      properties:
+        budget: { $ref: '#/components/schemas/BudgetFigures' }
+        requisitions: { $ref: '#/components/schemas/RequestFigures' }
+        purchase_orders: { $ref: '#/components/schemas/OrderFigures' }
+        invoices: { $ref: '#/components/schemas/InvoiceFigures' }
+    DashboardResponse: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/Dashboard' } } }
+
+    SpendRow:
+      type: object
+      required: [budget_id, project_id, project_code, project_name, cost_category_id, cost_category_name, allocated_minor, reserved_minor, committed_minor, spent_minor, available_minor]
+      properties:
+        budget_id: { type: string, format: uuid }
+        project_id: { type: string, format: uuid }
+        project_code: { type: string }
+        project_name: { type: string }
+        cost_category_id: { type: string, format: uuid }
+        cost_category_name: { type: string }
+        allocated_minor: { $ref: '#/components/schemas/Money' }
+        reserved_minor: { $ref: '#/components/schemas/Money' }
+        committed_minor: { $ref: '#/components/schemas/Money' }
+        spent_minor: { $ref: '#/components/schemas/Money' }
+        available_minor: { $ref: '#/components/schemas/Money' }
+    SpendReport:
+      type: object
+      required: [rows, total]
+      properties:
+        rows: { type: array, items: { $ref: '#/components/schemas/SpendRow' } }
+        total: { $ref: '#/components/schemas/BudgetFigures' }
+    SpendReportResponse: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/SpendReport' } } }
+    OverdueItem:
+      type: object
+      required: [subject_type, subject_id, requisition_number, project_id, project_code, due_date, days_late]
+      properties:
+        subject_type: { $ref: '#/components/schemas/SubjectType' }
+        subject_id: { type: string, format: uuid }
+        requisition_number: { type: string }
+        order_number: { type: string, description: Missing until the order is issued }
+        project_id: { type: string, format: uuid }
+        project_code: { type: string }
+        due_date: { type: string, format: date }
+        days_late: { type: integer, minimum: 1 }
+    OverdueSection:
+      type: object
+      required: [total, items]
+      properties:
+        total: { type: integer }
+        items: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/OverdueItem' } }
+    OverdueReport:
+      type: object
+      properties:
+        approvals: { $ref: '#/components/schemas/OverdueSection' }
+        requests: { $ref: '#/components/schemas/OverdueSection' }
+        deliveries: { $ref: '#/components/schemas/OverdueSection' }
+    OverdueReportResponse: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/OverdueReport' } } }

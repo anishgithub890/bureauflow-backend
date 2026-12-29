@@ -8,7 +8,7 @@ UPDATE outbox_events SET lease_token = @lease_token::uuid, attempts = attempts +
   available_at = now() + make_interval(secs => @lease_seconds::float8)
 WHERE id = (SELECT e.id FROM outbox_events e WHERE e.state = 'PENDING' AND e.available_at <= now()
             ORDER BY e.available_at, e.id LIMIT 1 FOR UPDATE SKIP LOCKED)
-RETURNING id, organization_id, event_type, aggregate_id, payload, correlation_id, attempts;
+RETURNING id, organization_id, event_type, aggregate_id, payload, correlation_id, attempts, actor_id;
 
 -- name: Finish :execrows
 UPDATE outbox_events SET state = 'PROCESSED', processed_at = now(), lease_token = NULL, last_error = NULL

@@ -231,7 +231,7 @@ func (h *harness) callWithKey(key, token, organization, method, path string, bod
 	w := httptest.NewRecorder()
 	h.handler.ServeHTTP(w, r)
 	result := response{Status: w.Code, Header: w.Header(), Raw: w.Body.String()}
-	if w.Body.Len() > 0 {
+	if w.Body.Len() > 0 && !strings.HasPrefix(w.Header().Get("Content-Type"), "text/csv") {
 		require.NoError(h.t, json.Unmarshal(w.Body.Bytes(), &result.Body), w.Body.String())
 	}
 	return result

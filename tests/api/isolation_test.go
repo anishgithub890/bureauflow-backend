@@ -67,6 +67,10 @@ func validBodies(id string) map[string]object {
 		"ReversePayment":      {"reason": "X"},
 		"SubmitPurchaseOrder": {"version": 1},
 		"CancelPurchaseOrder": {"reason": "X"},
+
+		"CreateRequisitionComment":   {"body": "X"},
+		"CreatePurchaseOrderComment": {"body": "X"},
+		"CreateInvoiceComment":       {"body": "X"},
 	}
 }
 
@@ -126,7 +130,7 @@ func TestEveryTenantRouteIsClosedToOutsiders(t *testing.T) {
 			tested++
 		}
 	}
-	assert.GreaterOrEqual(t, tested, 77)
+	assert.GreaterOrEqual(t, tested, 94)
 }
 
 // FR02, N01: inside one's own tenant, another tenant's IDs behave as if they did not exist.
@@ -195,11 +199,13 @@ func TestDatabaseIsolatesTenantsByItself(t *testing.T) {
 func tenantTables(t *testing.T, h *harness) []string {
 	t.Helper()
 	rows, err := h.admin.Query(context.Background(), `SELECT c.table_name FROM information_schema.columns c
-		WHERE c.table_schema = 'public' AND c.column_name = 'organization_id' ORDER BY 1`)
+		WHERE c.table_schema = 'public' AND c.column_name = 'organization_id'
+		  AND c.table_name <> 'email_deliveries' -- closed to the API, see TestHistoryCannotBeRewritten
+		ORDER BY 1`)
 	require.NoError(t, err)
 	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(tables), 40)
+	require.GreaterOrEqual(t, len(tables), 43)
 	return tables
 }
 
@@ -241,6 +247,8 @@ func TestHistoryCannotBeRewritten(t *testing.T) {
 		"UPDATE invoice_matches SET result = 'MATCHED'", "DELETE FROM invoice_matches",
 		"DELETE FROM invoice_receipt_allocations", "UPDATE invoice_receipt_allocations SET quantity = 1",
 		"UPDATE payment_records SET amount_minor = 1", "DELETE FROM payment_records",
+		"UPDATE comments SET body = 'x'", "DELETE FROM comments", "UPDATE notifications SET title = 'x'",
+		"DELETE FROM notifications", "INSERT INTO notifications (id) VALUES (uuidv7())", "SELECT 1 FROM email_deliveries",
 	} {
 		_, err := conn.Exec(ctx, sql)
 		assert.ErrorContains(t, err, "permission denied", sql)

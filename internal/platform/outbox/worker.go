@@ -11,13 +11,16 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"bureauflow/internal/platform/background"
 	"bureauflow/internal/platform/database"
 	idempotency "bureauflow/internal/platform/idempotency/store"
 	"bureauflow/internal/platform/outbox/store"
 )
 
+// MaxAttempts is how often background work is tried before it is given up.
+const MaxAttempts = 10
+
 const (
-	maxAttempts     = 10
 	maxErrorLength  = 500
 	firstRetryDelay = 2 * time.Second
 	maxRetryDelay   = time.Hour
@@ -57,7 +60,7 @@ func (w *Worker) Run(ctx context.Context) {
 	defer poll.Stop()
 	defer cleanup.Stop()
 	for {
-		if err := w.drain(ctx); err != nil && ctx.Err() == nil {
+		if err := background.Drain(ctx, w.ProcessNext); err != nil && ctx.Err() == nil {
 			w.logger.ErrorContext(ctx, "outbox: cannot process events", "error", err)
 		}
 		select {
@@ -70,16 +73,6 @@ func (w *Worker) Run(ctx context.Context) {
 		case <-poll.C:
 		}
 	}
-}
-
-func (w *Worker) drain(ctx context.Context) error {
-	for ctx.Err() == nil {
-		found, err := w.ProcessNext(ctx)
-		if err != nil || !found {
-			return err
-		}
-	}
-	return nil
 }
 
 // ProcessNext handles one due event and reports whether there was one. An error means the
@@ -97,7 +90,7 @@ func (w *Worker) ProcessNext(ctx context.Context) (found bool, err error) {
 	if err != nil {
 		return false, fmt.Errorf("claim event: %w", err)
 	}
-	if event.Attempts > maxAttempts {
+	if event.Attempts > MaxAttempts {
 		// Earlier attempts never reported back, so the event itself may crash the worker.
 		return true, w.fail(ctx, event, token, errors.New("gave up after repeated crashes"))
 	}
@@ -130,7 +123,7 @@ func (w *Worker) process(ctx context.Context, event Delivery, token uuid.UUID) e
 
 func (w *Worker) fail(ctx context.Context, event Delivery, token uuid.UUID, cause error) error {
 	state, level := statePending, slog.LevelWarn
-	if event.Attempts >= maxAttempts {
+	if event.Attempts >= MaxAttempts {
 		state, level = stateDead, slog.LevelError
 	}
 	w.logger.Log(ctx, level, "outbox: event failed", "event_id", event.ID, "event_type", event.EventType,
@@ -139,7 +132,7 @@ func (w *Worker) fail(ctx context.Context, event Delivery, token uuid.UUID, caus
 	return w.db.InAnonymousTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := store.New(tx).Fail(ctx, store.FailParams{
 			State: state, LastError: string(message[:min(len(message), maxErrorLength)]),
-			DelaySeconds: retryDelay(int(event.Attempts)).Seconds(), ID: event.ID, LeaseToken: token,
+			DelaySeconds: RetryDelay(int(event.Attempts)).Seconds(), ID: event.ID, LeaseToken: token,
 		})
 		if err != nil {
 			return fmt.Errorf("record failure: %w", err)
@@ -148,8 +141,8 @@ func (w *Worker) fail(ctx context.Context, event Delivery, token uuid.UUID, caus
 	})
 }
 
-// retryDelay doubles with each attempt. Jitter spreads out events that failed together.
-func retryDelay(attempt int) time.Duration {
+// RetryDelay doubles with each attempt. Jitter spreads out events that failed together.
+func RetryDelay(attempt int) time.Duration {
 	ceiling := min(firstRetryDelay<<min(attempt, 16), maxRetryDelay)
 	return ceiling/2 + rand.N(ceiling/2) //nolint:gosec // timing jitter, not a secret
 }

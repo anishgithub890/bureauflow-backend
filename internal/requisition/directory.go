@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"bureauflow/internal/authorization"
 	"bureauflow/internal/platform/apperr"
 	"bureauflow/internal/platform/database"
 )
@@ -48,4 +49,10 @@ func (Directory) MarkOrdered(ctx context.Context, tx pgx.Tx, scope database.Scop
 		return err
 	}
 	return record(ctx, tx, scope, "requisition.order", id, map[string]any{"state": stateOrdered})
+}
+
+// RequireVisible returns not found unless the actor may read the requisition.
+func (Directory) RequireVisible(ctx context.Context, tx pgx.Tx, actor authorization.Actor, id uuid.UUID) error {
+	_, err := find(ctx, tx, actor, id)
+	return err
 }

@@ -17,6 +17,13 @@ x-service: &service
   depends_on:
     migrate: { condition: service_completed_successfully }
 
+x-email: &email # for the programs that send emails with links to the web app
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  SMTP_FROM: BureauFlow <no-reply@bureauflow.test>
+  SMTP_ALLOW_PLAINTEXT: "true"
+  WEB_BASE_URL: http://localhost:3000
+
 services:
   postgres:
     image: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
@@ -84,16 +91,12 @@ services:
     <<: *service
     command: ["/app/api"]
     environment:
+      <<: *email
       DATABASE_URL: postgres://bf_app:${BF_APP_PASSWORD}@postgres:5432/bureauflow?sslmode=disable
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       REDIS_URL: redis://redis:6379/0
       OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8081}/realms/bureauflow
       OIDC_KEYS_URL: http://keycloak:8080/realms/bureauflow/protocol/openid-connect/certs
-      SMTP_HOST: mailpit
-      SMTP_PORT: "1025"
-      SMTP_FROM: BureauFlow <no-reply@bureauflow.test>
-      SMTP_ALLOW_PLAINTEXT: "true"
-      WEB_BASE_URL: http://localhost:3000
     ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
     healthcheck: { test: ["CMD", "/app/api", "healthcheck"], interval: 5s, timeout: 4s, retries: 5, start_period: 5s }
 
@@ -101,6 +104,7 @@ services:
     <<: *service
     command: ["/app/worker"]
     environment:
+      <<: *email
       DATABASE_URL: postgres://bf_worker:${BF_WORKER_PASSWORD}@postgres:5432/bureauflow?sslmode=disable
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     healthcheck: { test: ["CMD", "/app/worker", "healthcheck"], interval: 5s, timeout: 4s, retries: 5, start_period: 5s }

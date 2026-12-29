@@ -25,7 +25,7 @@ func (h *Handler) ListInvoices(ctx context.Context, r openapi.ListInvoicesReques
 		return nil, err
 	}
 	filter := Filter{
-		State: r.Params.State, SupplierID: r.Params.SupplierId, OrderID: r.Params.PurchaseOrderId, ProjectID: r.Params.ProjectId,
+		State: r.Params.State, SupplierID: r.Params.SupplierId, OrderID: r.Params.PurchaseOrderId, ProjectID: r.Params.ProjectId, Search: r.Params.Q,
 	}
 	data, next, err := h.service.List(ctx, principal.Scope(r.Params.XOrganizationId), filter, page)
 	if err != nil {

@@ -201,8 +201,9 @@ WHERE po.organization_id = $1
   AND ($7::uuid IS NULL OR EXISTS (
     SELECT 1 FROM project_members pm WHERE pm.organization_id = r.organization_id
       AND pm.project_id = r.project_id AND pm.membership_id = $7))
-  AND ($8::timestamptz IS NULL OR (po.created_at, po.id) < ($8, $9::uuid))
-ORDER BY po.created_at DESC, po.id DESC LIMIT $10
+  AND ($8::text IS NULL OR strpos(lower(concat_ws(chr(10), po.number, r.number, s.name)), lower($8)) > 0)
+  AND ($9::timestamptz IS NULL OR (po.created_at, po.id) < ($9, $10::uuid))
+ORDER BY po.created_at DESC, po.id DESC LIMIT $11
 `
 
 type ListOrdersParams struct {
@@ -213,6 +214,7 @@ type ListOrdersParams struct {
 	SupplierID     *uuid.UUID
 	RequisitionID  *uuid.UUID
 	AssignedTo     *uuid.UUID
+	Search         *string
 	BeforeTime     *time.Time
 	BeforeID       *uuid.UUID
 	RowLimit       int32
@@ -254,6 +256,7 @@ func (q *Queries) ListOrders(ctx context.Context, arg ListOrdersParams) ([]ListO
 		arg.SupplierID,
 		arg.RequisitionID,
 		arg.AssignedTo,
+		arg.Search,
 		arg.BeforeTime,
 		arg.BeforeID,
 		arg.RowLimit,

@@ -24,7 +24,7 @@ func (h *Handler) ListRequisitions(ctx context.Context, r openapi.ListRequisitio
 	if err != nil {
 		return nil, err
 	}
-	filter := Filter{State: r.Params.State, ProjectID: r.Params.ProjectId}
+	filter := Filter{State: r.Params.State, ProjectID: r.Params.ProjectId, Search: r.Params.Q}
 	data, next, err := h.service.List(ctx, principal.Scope(r.Params.XOrganizationId), filter, page)
 	if err != nil {
 		return nil, err

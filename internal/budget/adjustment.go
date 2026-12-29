@@ -78,6 +78,13 @@ func (s *Service) Propose(ctx context.Context, scope database.Scope, key string,
 			if err != nil {
 				return openapi.BudgetAdjustment{}, err
 			}
+			err = outbox.Append(ctx, tx, outbox.Event{
+				OrganizationID: scope.OrganizationID, Type: "budget_adjustment.proposed", AggregateID: id,
+				Payload: map[string]any{"budget_id": budgetID},
+			})
+			if err != nil {
+				return openapi.BudgetAdjustment{}, err
+			}
 			return loadAdjustment(ctx, tx, scope.OrganizationID, id)
 		})
 		return err

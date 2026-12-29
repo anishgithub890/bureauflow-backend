@@ -169,8 +169,9 @@ WHERE r.organization_id = $1
   AND ($5::uuid IS NULL OR r.requester_id = $5 OR EXISTS (
     SELECT 1 FROM project_members pm WHERE pm.organization_id = r.organization_id
       AND pm.project_id = r.project_id AND pm.membership_id = $6::uuid))
-  AND ($7::timestamptz IS NULL OR (r.created_at, r.id) < ($7, $8::uuid))
-ORDER BY r.created_at DESC, r.id DESC LIMIT $9
+  AND ($7::text IS NULL OR strpos(lower(concat_ws(chr(10), r.number, r.justification)), lower($7)) > 0)
+  AND ($8::timestamptz IS NULL OR (r.created_at, r.id) < ($8, $9::uuid))
+ORDER BY r.created_at DESC, r.id DESC LIMIT $10
 `
 
 type ListRequisitionsParams struct {
@@ -180,6 +181,7 @@ type ListRequisitionsParams struct {
 	ProjectID      *uuid.UUID
 	Owner          *uuid.UUID
 	AssignedTo     *uuid.UUID
+	Search         *string
 	BeforeTime     *time.Time
 	BeforeID       *uuid.UUID
 	RowLimit       int32
@@ -214,6 +216,7 @@ func (q *Queries) ListRequisitions(ctx context.Context, arg ListRequisitionsPara
 		arg.ProjectID,
 		arg.Owner,
 		arg.AssignedTo,
+		arg.Search,
 		arg.BeforeTime,
 		arg.BeforeID,
 		arg.RowLimit,

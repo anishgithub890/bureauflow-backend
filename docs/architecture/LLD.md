@@ -1,6 +1,6 @@
 # Low-Level Design: States, Transactions, Rules
 
-Status: slices 1 to 5 are approved and built. The details for slices 6 and 7 were approved on 2026-12-29 and are not built yet. Endpoints are listed in the [API plan](API_PLAN.md), tables in the [database design](DATABASE_DESIGN.md).
+Status: slices 1 to 5 and 6a are approved and built. The details for slices 6b and 7 were approved on 2026-12-29 and are not built yet. Endpoints are listed in the [API plan](API_PLAN.md), tables in the [database design](DATABASE_DESIGN.md).
 
 ## 1. Lock order
 
@@ -286,7 +286,7 @@ RFC 9457 problem details with a stable `code`, `trace_id` and optional `errors[]
 | 404 | `not_found` (also when the resource exists but is not visible) |
 | 409 | `invalid_state`, `stale_version`, `task_already_decided`, `idempotency_key_reused`, `duplicate` |
 | 413 | `payload_too_large` |
-| 422 | `validation_failed`, `budget_exceeded`, `budget_not_found`, `no_eligible_approver`, `match_failed`, `quotation_incomplete`, `quotation_expired`, `over_receipt`, `overpayment`, `open_obligations` |
+| 422 | `validation_failed`, `budget_exceeded`, `budget_not_found`, `no_eligible_approver`, `match_failed`, `quotation_incomplete`, `quotation_expired`, `over_receipt`, `overpayment`, `open_obligations`, `report_too_large` |
 | 429 / 503 | `rate_limited` / `temporarily_unavailable` |
 
 403 is used only when the actor can already see the resource. Database errors are logged with the trace ID and never returned.
@@ -300,35 +300,53 @@ RFC 9457 problem details with a stable `code`, `trace_id` and optional `errors[]
 
 Email runs as a separate leased step, and no transaction stays open while sending. A crash after sending but before recording can send one duplicate email. This is a known limit.
 
-## 10. Notifications (slice 6)
+## 10. Notifications
 
-One transaction turns an event into notifications, unique per event and recipient, and queues their emails. Recipients are decided when the event is processed, and only people who can read the document at that moment are included.
+One transaction turns an event into notifications and queues their emails. Recipients are decided when the event is processed. Only active members who may read the document at that moment are included, and nobody is told about their own action.
 
 | Event | Recipients |
 |---|---|
 | requisition.submitted, po.submitted | Candidates of the open approval task |
 | approval.decided, more steps | Candidates of the next task |
 | approval.decided, final | Requester or PO creator; for an approved requisition also procurement |
-| budget_adjustment.proposed (new) | Members with `budget.approve`, except the proposer |
+| budget_adjustment.proposed | Members with `budget.approve` |
 | budget_adjustment.decided | Proposer |
 | po.issued | Requester; receivers assigned to the project |
 | receipt.posted | Requester; PO creator |
 | invoice.exception | The person who entered it |
 | invoice.authorized | Members with `payment.record` |
 
-An email contains the document number, what happened and a link. It never contains amounts, because access may change after it is sent.
+- **Requesters** cannot open orders, so they are told about their requisition instead: it was ordered, or goods arrived.
+- **Nobody is told twice.** A unique key per recipient names the cause: the approval task for "needs your approval", otherwise the event. If a decision is made before its event is processed, nobody is asked for it any more.
+- **Emails** contain the document number, what happened and a link, never an amount, because access may change after sending. The worker's database role cannot read amounts or prices at all. If the recipient has left by the time of sending, the email is skipped.
 
-**Reminders:** once a day, 08:00 in Dubai, the worker looks for approval tasks older than two days, approved requests past their required date without an issued PO, and issued orders past their delivery date. Each document produces at most one reminder per rule and week, enforced by a unique key.
+**Reminders** start at 08:00 in the organization's time zone. The worker checks every 15 minutes, so a restart does not lose a day. What counts as late is defined once, in the view `overdue_items`, which the dashboard and the report use too:
 
-## 11. Attachments (slice 6)
+| Late | From | Reminded |
+|---|---|---|
+| Approval | Two days after the task was opened | Those who can decide it |
+| Request | The day after the required date, while no order is issued | Members with `po.manage` |
+| Delivery | The day after the delivery date, while goods are missing | Members with `po.manage` |
+
+Each document produces at most one reminder per rule and seven days of being late, enforced by the same unique key.
+
+## 11. Attachments (slice 6b)
 
 `PENDING_UPLOAD → QUARANTINED → CLEAN | REJECTED`. See [ADR 0017](../adr/0017-file-storage-and-scanning.md) for the steps. Uploads never completed are deleted after a day. Downloads are always sent as attachments, never shown inside the app's origin.
 
-## 12. Reports (slice 6)
+## 12. Comments, timelines, reports, search
 
-The dashboard shows allocated, reserved, committed, spent and available budget; the average time to approve; open commitments; late deliveries; and invoices in `EXCEPTION`.
+**Comments** are plain text, up to 2,000 characters, by anyone who may read the document. They cannot be changed or deleted.
 
-`reporting` only reads. It runs in the caller's tenant transaction, applies the same project reach as the lists, and has a 5-second statement limit. In CSV files, text starting with `=`, `+`, `-`, `@`, a tab or a line break gets a leading apostrophe, so a spreadsheet does not run it as a formula.
+**Timelines** are read from the audit log: the document's own entries plus its approvals, an order's receipts and an invoice's payments. Only the action, person, time, approval step, decision and reason are shown, never an amount.
+
+**Dashboard:** budget totals; requisitions in review, late approvals and requests, and the time to approve over the last 90 days (average, median and 90th percentile); open orders, their commitment and late deliveries; and invoices in `EXCEPTION`. A section is left out if the caller has no permission for it.
+
+`reporting` only reads. It runs in the caller's tenant transaction, applies the same project reach as the lists, and has a 5-second statement limit, after which the answer is 503. More than 10,000 rows give `report_too_large`; the caller can narrow the report to one project. The overdue report shows the 100 oldest documents of each kind and the total; its CSV file has all of them.
+
+**CSV files:** text starting with `=`, `+`, `-`, `@`, a tab or a line break gets a leading apostrophe, so a spreadsheet does not run it as a formula. Amounts are plain numbers in AED. Every download is written to the audit log.
+
+**Search** (`q`) finds text anywhere in a document's number, texts or supplier name, ignoring case. It has no index: with row-level security on, PostgreSQL does not use a trigram index for it, and reading one tenant's 4,000 documents took about 4 ms. Measure again in slice 7.
 
 ## 13. Operations (slice 7)
 

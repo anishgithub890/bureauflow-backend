@@ -73,6 +73,7 @@ func (LiveOrders) HasLiveOrder(ctx context.Context, tx pgx.Tx, organizationID, r
 type Filter struct {
 	State                                *openapi.PurchaseOrderState
 	ProjectID, SupplierID, RequisitionID *uuid.UUID
+	Search                               *string // part of the number, requisition number or supplier name
 }
 
 // List returns one page of the orders the caller may see.
@@ -81,8 +82,8 @@ func (s *Service) List(ctx context.Context, scope database.Scope, filter Filter,
 		rows, err := store.New(tx).ListOrders(ctx, store.ListOrdersParams{
 			OrganizationID: scope.OrganizationID, AssignedTo: actor.AssignedTo(authorization.PORead),
 			State: (*string)(filter.State), ProjectID: filter.ProjectID, SupplierID: filter.SupplierID,
-			RequisitionID: filter.RequisitionID,
-			BeforeTime:    page.BeforeTime, BeforeID: page.BeforeID, RowLimit: page.RowLimit(),
+			RequisitionID: filter.RequisitionID, Search: filter.Search,
+			BeforeTime: page.BeforeTime, BeforeID: page.BeforeID, RowLimit: page.RowLimit(),
 		})
 		if err != nil {
 			return fmt.Errorf("list purchase orders: %w", err)

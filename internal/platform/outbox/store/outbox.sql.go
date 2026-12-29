@@ -42,7 +42,7 @@ UPDATE outbox_events SET lease_token = $1::uuid, attempts = attempts + 1,
   available_at = now() + make_interval(secs => $2::float8)
 WHERE id = (SELECT e.id FROM outbox_events e WHERE e.state = 'PENDING' AND e.available_at <= now()
             ORDER BY e.available_at, e.id LIMIT 1 FOR UPDATE SKIP LOCKED)
-RETURNING id, organization_id, event_type, aggregate_id, payload, correlation_id, attempts
+RETURNING id, organization_id, event_type, aggregate_id, payload, correlation_id, attempts, actor_id
 `
 
 type ClaimParams struct {
@@ -58,6 +58,7 @@ type ClaimRow struct {
 	Payload        []byte
 	CorrelationID  string
 	Attempts       int16
+	ActorID        *uuid.UUID
 }
 
 // Takes the oldest due event and hides it until the lease ends.
@@ -72,6 +73,7 @@ func (q *Queries) Claim(ctx context.Context, arg ClaimParams) (ClaimRow, error) 
 		&i.Payload,
 		&i.CorrelationID,
 		&i.Attempts,
+		&i.ActorID,
 	)
 	return i, err
 }

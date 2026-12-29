@@ -136,3 +136,24 @@ sql:
       go:
         <<: *shared
         out: internal/payment/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/notification.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/notification/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/activity.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/activity/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/reporting.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/reporting/store

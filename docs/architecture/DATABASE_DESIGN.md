@@ -1,6 +1,6 @@
 # Database Design
 
-Status: slices 1 to 5 are built, and the files in [`migrations`](../../migrations) are the truth for them. The later migrations in section 6 were approved on 2026-12-29 and are not built yet.
+Status: slices 1 to 5 and 6a are built, and the files in [`migrations`](../../migrations) are the truth for them. The later migrations in section 6 were approved on 2026-12-29 and are not built yet.
 
 ## 1. Conventions
 
@@ -89,18 +89,25 @@ Every table also has `id`, `organization_id`, `created_at`, tenant foreign keys,
 
 `budget_movements` gains the type `REVERSE_RECOGNITION` (committed at least 0, spent below 0), and `RECOGNIZE` accepts a commitment change of 0. The unique source rule still allows each once per invoice.
 
-### Migration 7 (slice 6)
+### Migration 7 (slice 6a, built)
+
+| Object | Main columns and rules |
+|---|---|
+| notifications | recipient, `kind`, subject type and ID, `title`, `dedupe_key`, `read_at`. Unique `dedupe_key` and recipient. RLS also limits rows to the recipient; the API can only set `read_at` |
+| email_deliveries | notification, `state`, attempts and lease, as in `outbox_events`. Closed to `bf_app` |
+| comments | one nullable foreign key per document type, exactly one set; `body`, `author_id`. Append-only |
+| `overdue_items` (view) | every late approval, request and delivery; runs with the caller's rights, so RLS applies |
+| `app.member_can` | whether a member may read a document, for the worker. A test compares it with the API |
+
+`outbox_events` gains `actor_id`, filled in by the database. The worker gets read access to single columns only, never to amounts, prices or free text.
+
+### Migration for slice 6b
 
 | Table | Main columns and rules |
 |---|---|
-| notifications | recipient, `kind`, subject type and ID, `dedupe_key`, `read_at`. Unique recipient and `dedupe_key`. RLS also limits rows to the recipient |
-| email_deliveries | notification, `state`, attempts and lease, as in `outbox_events` |
-| comments | one nullable foreign key per document type, exactly one set; `body`, `author_id`. Append-only |
 | attachments | parent as for comments; also receipts. `file_name`, `state`, random object keys, `size_bytes`, `sha256`, `content_type`, `uploaded_by` |
 
-Search uses `pg_trgm` indexes on supplier name and requisition text.
-
-### Migration 8 (slice 7)
+### Migration for slice 7
 - Read grants for the worker's reconciliation.
 
 `departments` appears in the specification but no workflow uses it, so it is left out until one does.

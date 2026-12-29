@@ -106,6 +106,7 @@ WHERE i.organization_id = @organization_id
   AND (sqlc.narg(assigned_to)::uuid IS NULL OR EXISTS (
     SELECT 1 FROM project_members pm WHERE pm.organization_id = r.organization_id
       AND pm.project_id = r.project_id AND pm.membership_id = sqlc.narg(assigned_to)))
+  AND (sqlc.narg(search)::text IS NULL OR strpos(lower(concat_ws(chr(10), i.supplier_number, po.number, s.name)), lower(sqlc.narg(search))) > 0)
   AND (sqlc.narg(before_time)::timestamptz IS NULL OR (i.created_at, i.id) < (sqlc.narg(before_time), sqlc.narg(before_id)::uuid))
 ORDER BY i.created_at DESC, i.id DESC LIMIT @row_limit;
 

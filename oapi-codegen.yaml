@@ -7,4 +7,4 @@ generate:
   embedded-spec: true
 output-options:
   # Only operations that are implemented. Each slice adds its tags.
-  include-tags: [identity, organization, project, budget, requisition, approval, supplier, quotation, purchase-order, receipt, invoice, payment]
+  include-tags: [identity, organization, project, budget, requisition, approval, supplier, quotation, purchase-order, receipt, invoice, payment, notification, activity, report]

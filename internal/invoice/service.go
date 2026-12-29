@@ -56,6 +56,7 @@ func NewService(guard *authorization.Guard) *Service { return &Service{guard: gu
 type Filter struct {
 	State                          *openapi.InvoiceState
 	SupplierID, OrderID, ProjectID *uuid.UUID
+	Search                         *string // part of the number, order number or supplier name
 }
 
 // List returns one page of the invoices the caller may see.
@@ -64,7 +65,7 @@ func (s *Service) List(ctx context.Context, scope database.Scope, filter Filter,
 		rows, err := store.New(tx).ListInvoices(ctx, store.ListInvoicesParams{
 			OrganizationID: scope.OrganizationID, AssignedTo: actor.AssignedTo(authorization.InvoiceRead),
 			State: (*string)(filter.State), SupplierID: filter.SupplierID, PurchaseOrderID: filter.OrderID, ProjectID: filter.ProjectID,
-			BeforeTime: page.BeforeTime, BeforeID: page.BeforeID, RowLimit: page.RowLimit(),
+			Search: filter.Search, BeforeTime: page.BeforeTime, BeforeID: page.BeforeID, RowLimit: page.RowLimit(),
 		})
 		if err != nil {
 			return fmt.Errorf("list invoices: %w", err)

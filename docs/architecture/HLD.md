@@ -19,7 +19,7 @@ flowchart LR
   API & Worker --> OTel[Telemetry]
 ```
 
-Object storage and the malware scanner join in slice 6 ([ADR 0012](../adr/0012-attachments-after-scanning.md)).
+Object storage and the malware scanner join in slice 6b ([ADR 0012](../adr/0012-attachments-after-scanning.md)).
 
 ## 2. Request path
 
@@ -34,7 +34,7 @@ Authorization runs inside the transaction, so a membership revoked a moment earl
 
 ## 3. Modules
 
-Code lives in `internal/<module>`. A module may use only the public interface of the modules listed for it. Only the owner of a table writes it. Reads may join a few tables of other modules where a separate call would be slower or could race: `users`, `roles`, `memberships` and project assignments anywhere, the requisition and order header in the approval inbox, and, for quotations and orders, the requisition, quotation, supplier and organization rows they are built from. Receipts, invoices and payments join the order, requisition and supplier they belong to.
+Code lives in `internal/<module>`. A module may use only the public interface of the modules listed for it. Only the owner of a table writes it. Reads may join a few tables of other modules where a separate call would be slower or could race: `users`, `roles`, `memberships` and project assignments anywhere, the requisition and order header in the approval inbox, and, for quotations and orders, the requisition, quotation, supplier and organization rows they are built from. Receipts, invoices and payments join the order, requisition and supplier they belong to. Notifications read the names, numbers and people of the document an event is about.
 
 | Module | Owns | May call |
 |---|---|---|
@@ -51,8 +51,9 @@ Code lives in `internal/<module>`. A module may use only the public interface of
 | receiving | goods receipts, allocated quantities | purchaseorder |
 | invoice | invoices, matches, allocations | purchaseorder, receiving, supplier, budget |
 | payment | payment records | invoice, purchaseorder |
-| notification | notifications, deliveries | consumes events only |
-| attachment | attachments, comments | authorization |
+| notification | notifications, email deliveries | consumes events only |
+| activity | comments; reads the timeline from the audit log | requisition, purchaseorder, invoice |
+| attachment (6b) | attachments | authorization |
 | audit | audit log | – |
 | reporting | nothing | read-only SQL across modules (the one exception) |
 
@@ -98,7 +99,7 @@ From slice 3 on, services return the generated API types. A replayed request mus
 | idempotency | Store and replay responses ([ADR 0009](../adr/0009-idempotency.md)) |
 | outbox | Append, claim, retry, dead-letter |
 | money | Fils and quantity types, rounding |
-| cache, telemetry, storage | Rate limits; logs, metrics, traces; object storage (slice 6) |
+| cache, telemetry, storage | Rate limits; logs, metrics, traces; object storage (slice 6b) |
 
 `idempotency` and `money` are additions to the specification's package list.
 
@@ -111,8 +112,8 @@ From slice 3 on, services return the generated API types. A replayed request mus
 | Keycloak down | Cached signing keys keep existing tokens working until they expire; no new logins |
 | SMTP down | Business actions unaffected; email retries |
 | Worker down | Business actions unaffected; outbox backlog alert fires |
-| File storage down (slice 6) | Attachments return 503; everything else works |
-| Scanner down (slice 6) | Uploads wait in quarantine; nothing is released unscanned |
+| File storage down (slice 6b) | Attachments return 503; everything else works |
+| Scanner down (slice 6b) | Uploads wait in quarantine; nothing is released unscanned |
 | Process killed mid-request | Transaction rolls back; client retries with the same idempotency key |
 
 ## 7. Sizing

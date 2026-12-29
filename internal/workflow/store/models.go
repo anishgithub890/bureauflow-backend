@@ -95,6 +95,17 @@ type BudgetMovement struct {
 	CreatedAt      time.Time
 }
 
+type Comment struct {
+	ID              uuid.UUID
+	OrganizationID  uuid.UUID
+	RequisitionID   *uuid.UUID
+	PurchaseOrderID *uuid.UUID
+	InvoiceID       *uuid.UUID
+	Body            string
+	AuthorID        uuid.UUID
+	CreatedAt       time.Time
+}
+
 type CostCategory struct {
 	ID             uuid.UUID
 	OrganizationID uuid.UUID
@@ -107,6 +118,18 @@ type DocumentCounter struct {
 	DocumentType   string
 	Year           int16
 	LastValue      int64
+}
+
+type EmailDelivery struct {
+	NotificationID uuid.UUID
+	OrganizationID uuid.UUID
+	State          string
+	Attempts       int16
+	AvailableAt    time.Time
+	LeaseToken     *uuid.UUID
+	LastError      *string
+	CreatedAt      time.Time
+	FinishedAt     *time.Time
 }
 
 type GoodsReceipt struct {
@@ -253,6 +276,19 @@ type Membership struct {
 	UpdatedAt      time.Time
 }
 
+type Notification struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	RecipientID    uuid.UUID
+	Kind           string
+	SubjectType    string
+	SubjectID      uuid.UUID
+	Title          string
+	DedupeKey      string
+	ReadAt         *time.Time
+	CreatedAt      time.Time
+}
+
 type Organization struct {
 	ID              uuid.UUID
 	Name            string
@@ -281,6 +317,21 @@ type OutboxEvent struct {
 	LastError      *string
 	CreatedAt      time.Time
 	ProcessedAt    *time.Time
+	ActorID        *uuid.UUID
+}
+
+type OverdueItem struct {
+	OrganizationID    uuid.UUID
+	Rule              string
+	SubjectType       string
+	SubjectID         uuid.UUID
+	ItemID            uuid.UUID
+	RequisitionNumber *string
+	OrderNumber       *string
+	ProjectID         uuid.UUID
+	RequesterID       uuid.UUID
+	DueDate           int32
+	DaysLate          int32
 }
 
 type PaymentRecord struct {

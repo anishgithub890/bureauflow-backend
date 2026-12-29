@@ -1,24 +1,16 @@
-# API Plan for Slices 6 and 7
+# API Plan for Slices 6b and 7
 
 Status: approved 2026-12-29. This lists every endpoint still to come. Exact schemas are added to [`openapi.yaml`](../../api/openapi.yaml) as the first step of each slice, so the frontend can start on them while the backend is built.
 
 All conventions of the current contract apply. **K** means the call needs an `Idempotency-Key`. **V** means the body carries the `version` it is based on.
 
-## Slice 6: notifications, attachments, reports
+## Slice 6b: attachments
 
 | Method and path | Permission | Notes |
 |---|---|---|
-| GET /notifications, POST /notifications/{id}/read, /notifications/read-all | own only | List includes the unread count |
-| GET, POST /requisitions/{id}/comments; the same for purchase orders and invoices | read access to the document | Comments cannot be changed or deleted |
-| GET /requisitions/{id}/timeline; the same for purchase orders and invoices | read access to the document | Who did what and when, without amounts |
 | POST /attachments/initiate | write access to the document | Returns a signed upload URL |
 | POST /attachments/{id}/complete | the uploader | Queues the scan |
 | GET /attachments/{id}/download | read access to the document | Signed URL, valid 60 s, only for clean files |
-| GET /dashboard/summary | per section | Leaves out sections the caller has no permission for |
-| GET /reports/spend | budget.read | By project and category |
-| GET /reports/overdue | per section | Late approvals, requests and deliveries |
-| GET /reports/{spend,overdue}.csv | as above | At most 10,000 rows; audited |
-| `q` on lists of requisitions, orders, invoices and suppliers | as the list | Matches number, title text or supplier name |
 
 ## Slice 7
 No tenant endpoints. Metrics are served on a separate internal port.

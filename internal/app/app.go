@@ -8,11 +8,13 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"bureauflow/internal/activity"
 	"bureauflow/internal/auditlog"
 	"bureauflow/internal/authorization"
 	"bureauflow/internal/budget"
 	"bureauflow/internal/identity"
 	"bureauflow/internal/invoice"
+	"bureauflow/internal/notification"
 	"bureauflow/internal/openapi"
 	"bureauflow/internal/organization"
 	"bureauflow/internal/payment"
@@ -25,6 +27,7 @@ import (
 	"bureauflow/internal/purchaseorder"
 	"bureauflow/internal/quotation"
 	"bureauflow/internal/receiving"
+	"bureauflow/internal/reporting"
 	"bureauflow/internal/requisition"
 	"bureauflow/internal/supplier"
 	"bureauflow/internal/workflow"
@@ -57,6 +60,9 @@ type (
 	receiptHandler      struct{ *receiving.Handler }
 	invoiceHandler      struct{ *invoice.Handler }
 	paymentHandler      struct{ *payment.Handler }
+	notificationHandler struct{ *notification.Handler }
+	activityHandler     struct{ *activity.Handler }
+	reportHandler       struct{ *reporting.Handler }
 )
 
 // server implements openapi.StrictServerInterface with the handlers of each module.
@@ -73,6 +79,9 @@ type server struct {
 	receiptHandler
 	invoiceHandler
 	paymentHandler
+	notificationHandler
+	activityHandler
+	reportHandler
 }
 
 // Mount adds the API routes to router.
@@ -95,17 +104,20 @@ func Mount(router chi.Router, deps Dependencies) error {
 	handlers := server{
 		organizationHandler: organization.NewHandler(organization.NewService(
 			deps.DB, guard, deps.Mailer, project.Assignments{}, workflow.Defaults{}, deps.WebBaseURL)),
-		projectHandler:     projectHandler{project.NewHandler(project.NewService(guard, organization.Memberships{}))},
-		auditHandler:       auditHandler{auditlog.NewHandler(guard)},
-		budgetHandler:      budgetHandler{budget.NewHandler(budget.NewService(guard))},
-		workflowHandler:    workflowHandler{workflow.NewHandler(workflow.NewService(guard, subjects))},
-		requisitionHandler: requisitionHandler{requisition.NewHandler(requisition.NewService(guard, purchaseorder.LiveOrders{}))},
-		supplierHandler:    supplierHandler{supplier.NewHandler(supplier.NewService(guard))},
-		quotationHandler:   quotationHandler{quotation.NewHandler(quotation.NewService(guard, purchaseorder.LiveOrders{}))},
-		orderHandler:       orderHandler{purchaseorder.NewHandler(purchaseorder.NewService(guard, invoice.Directory{}))},
-		receiptHandler:     receiptHandler{receiving.NewHandler(receiving.NewService(guard, invoice.Directory{}))},
-		invoiceHandler:     invoiceHandler{invoice.NewHandler(invoice.NewService(guard))},
-		paymentHandler:     paymentHandler{payment.NewHandler(payment.NewService(guard))},
+		projectHandler:      projectHandler{project.NewHandler(project.NewService(guard, organization.Memberships{}))},
+		auditHandler:        auditHandler{auditlog.NewHandler(guard)},
+		budgetHandler:       budgetHandler{budget.NewHandler(budget.NewService(guard))},
+		workflowHandler:     workflowHandler{workflow.NewHandler(workflow.NewService(guard, subjects))},
+		requisitionHandler:  requisitionHandler{requisition.NewHandler(requisition.NewService(guard, purchaseorder.LiveOrders{}))},
+		supplierHandler:     supplierHandler{supplier.NewHandler(supplier.NewService(guard))},
+		quotationHandler:    quotationHandler{quotation.NewHandler(quotation.NewService(guard, purchaseorder.LiveOrders{}))},
+		orderHandler:        orderHandler{purchaseorder.NewHandler(purchaseorder.NewService(guard, invoice.Directory{}))},
+		receiptHandler:      receiptHandler{receiving.NewHandler(receiving.NewService(guard, invoice.Directory{}))},
+		invoiceHandler:      invoiceHandler{invoice.NewHandler(invoice.NewService(guard))},
+		paymentHandler:      paymentHandler{payment.NewHandler(payment.NewService(guard))},
+		notificationHandler: notificationHandler{notification.NewHandler(guard)},
+		activityHandler:     activityHandler{activity.NewHandler(activity.NewService(guard))},
+		reportHandler:       reportHandler{reporting.NewHandler(reporting.NewService(guard))},
 	}
 	malformed := func(w http.ResponseWriter, r *http.Request, _ error) {
 		writeError(w, r, apperr.Malformed("The request could not be read."))

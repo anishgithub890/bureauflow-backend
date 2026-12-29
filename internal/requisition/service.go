@@ -51,13 +51,14 @@ func NewService(guard *authorization.Guard, orders OrderGuard) *Service {
 type Filter struct {
 	State     *openapi.RequisitionState
 	ProjectID *uuid.UUID
+	Search    *string // part of the number or justification
 }
 
 // List returns one page of the requisitions the caller may see.
 func (s *Service) List(ctx context.Context, scope database.Scope, filter Filter, page pagination.Page) (list []openapi.RequisitionSummary, next *string, err error) {
 	err = s.guard.Do(ctx, scope, authorization.RequisitionRead, func(ctx context.Context, tx pgx.Tx, actor authorization.Actor) error {
 		params := visibleTo(actor)
-		params.State, params.ProjectID = (*string)(filter.State), filter.ProjectID
+		params.State, params.ProjectID, params.Search = (*string)(filter.State), filter.ProjectID, filter.Search
 		params.BeforeTime, params.BeforeID, params.RowLimit = page.BeforeTime, page.BeforeID, page.RowLimit()
 		rows, err := store.New(tx).ListRequisitions(ctx, params)
 		if err != nil {

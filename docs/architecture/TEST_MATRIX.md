@@ -1,6 +1,6 @@
 # Requirements-to-Tests Matrix
 
-Status: slices 1 to 5 have tests: FR01–FR14, N01–N12, and the worker part of FR16. FR15 is checked for every route that exists so far. All property tests exist. Everything else is planned. Mark a row done only with a passing CI run.
+Status: slices 1 to 5 and 6a have tests: FR01–FR16, N01–N12 and N14. FR15 is checked for every route that exists so far. All property tests exist. Everything else is planned. Mark a row done only with a passing CI run.
 
 Integration tests use real PostgreSQL through Testcontainers and connect as `bf_app` or `bf_worker`, never as the owner, so RLS and grants are really exercised.
 
@@ -24,8 +24,8 @@ All tests live in `tests/<package>`, apart from the code they test, so they use 
 | FR12 | 5 | Two simultaneous authorizations cannot share a received quantity |
 | FR13 | 5 | Overpayment refused; the same reference is refused twice on one invoice but accepted on another; budget unchanged by payment; reversing a payment and an invoice restores every total exactly ([ADR 0015](../adr/0015-correcting-invoices-and-payments.md)) |
 | FR14 | 4, 5 | Close refused with open obligations; cancel and short-close release the right commitment; close works when a remainder is worth 0 fils |
-| FR15 | 2–6 | Every endpoint tested with a second tenant: 404 and no content |
-| FR16 | 3, 6 | Worker crash, retry, lease expiry and dead-letter; one notification per event and recipient |
+| FR15 | 2–6 | Every endpoint tested with a second tenant: 404 and no content. Lists, search, comments, timelines, dashboard and reports show each role only what it may open |
+| FR16 | 3, 6 | Worker crash, retry, lease expiry and dead-letter; one notification per event and recipient; the right people for every event, and only those who may read the document; one reminder a week |
 | FR17 | 1, 7 | Clean checkout starts from documented commands; backup restored into an empty database |
 
 ## Negative and security tests
@@ -45,7 +45,7 @@ All tests live in `tests/<package>`, apart from the code they test, so they use 
 | N11 | 3 | `available_minor` absent without `budget.read` |
 | N12 | 4 | An issued PO prints the same after its supplier is changed |
 | N13 | 6 | File replaced after the scan, wrong type, oversized file and test virus are never downloadable; scanner stopped releases nothing |
-| N14 | 6 | CSV text starting with a formula sign is neutralised; notifications of another member are invisible |
+| N14 | 6 | CSV text starting with a formula sign is neutralised; notifications of another member are invisible; the worker's role cannot read amounts |
 
 ## Property tests
 - Any random sequence of valid budget actions keeps the available amount at or above zero, and totals equal to the ledger.

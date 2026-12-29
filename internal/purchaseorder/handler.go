@@ -25,7 +25,7 @@ func (h *Handler) ListPurchaseOrders(ctx context.Context, r openapi.ListPurchase
 		return nil, err
 	}
 	filter := Filter{
-		State: r.Params.State, ProjectID: r.Params.ProjectId, SupplierID: r.Params.SupplierId, RequisitionID: r.Params.RequisitionId,
+		State: r.Params.State, ProjectID: r.Params.ProjectId, SupplierID: r.Params.SupplierId, RequisitionID: r.Params.RequisitionId, Search: r.Params.Q,
 	}
 	data, next, err := h.service.List(ctx, principal.Scope(r.Params.XOrganizationId), filter, page)
 	if err != nil {
