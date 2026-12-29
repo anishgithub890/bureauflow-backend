@@ -1,4 +1,13 @@
+# Secrets: never commit. Only the placeholder file .env.example is allowed.
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
 .DS_Store
 /bin/
 coverage.out
