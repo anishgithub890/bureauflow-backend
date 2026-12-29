@@ -1,5 +1,4 @@
 .DEFAULT_GOAL := help
-BACKEND := apps/backend
 GOLANGCI := golangci/golangci-lint:v2.16.0-alpine
 TRIVY := aquasec/trivy:0.77.0
 TOOL := go tool -modfile=tools/go.mod
@@ -20,25 +19,25 @@ migrate: setup ## Apply pending migrations
 	docker compose run --build --rm migrate
 
 generate: ## Regenerate Go code from the API contract
-	cd $(BACKEND) && $(TOOL) oapi-codegen -config oapi-codegen.yaml ../../api/openapi.yaml
+	$(TOOL) oapi-codegen -config oapi-codegen.yaml api/openapi.yaml
 
 generate-check: generate ## Fail if generated code is out of date
-	git diff --exit-code -- $(BACKEND)/internal/openapi
+	git diff --exit-code -- internal/openapi
 
 test: ## Run all tests with race detection (needs Docker)
-	cd $(BACKEND) && go test -race -coverpkg=$(CORE) -coverprofile=coverage.out ./...
+	go test -race -coverpkg=$(CORE) -coverprofile=coverage.out ./...
 
 test-short: ## Run only the tests that need no Docker
-	cd $(BACKEND) && go test -short ./...
+	go test -short ./...
 
 coverage: test ## Fail if coverage is below 80%
-	cd $(BACKEND) && go tool cover -func=coverage.out | awk '/^total:/{sub("%","",$$3); print "coverage " $$3 "%"; exit ($$3 < 80)}'
+	go tool cover -func=coverage.out | awk '/^total:/{sub("%","",$$3); print "coverage " $$3 "%"; exit ($$3 < 80)}'
 
 lint: ## Check style and common mistakes
-	docker run --rm -v "$(CURDIR)/$(BACKEND)":/src -v bureauflow-lint-cache:/root/.cache -v bureauflow-lint-mod:/go/pkg/mod -w /src $(GOLANGCI) golangci-lint run
+	docker run --rm -v "$(CURDIR)":/src -v bureauflow-lint-cache:/root/.cache -v bureauflow-lint-mod:/go/pkg/mod -w /src $(GOLANGCI) golangci-lint run
 
 vuln: ## Check dependencies for known vulnerabilities
-	cd $(BACKEND) && $(TOOL) govulncheck ./...
+	$(TOOL) govulncheck ./...
 
 build: setup ## Build the backend image
 	docker compose build api

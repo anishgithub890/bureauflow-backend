@@ -34,7 +34,7 @@ Authorization runs inside the transaction, so a membership revoked a moment earl
 
 ## 3. Modules
 
-Code lives in `apps/backend/internal/<module>`. A module may use only the public interface of the modules listed for it, and never their tables.
+Code lives in `internal/<module>`. A module may use only the public interface of the modules listed for it, and never their tables.
 
 | Module | Owns | May call |
 |---|---|---|
@@ -81,7 +81,7 @@ internal/requisition/
   errors.go        typed errors
 ```
 
-Tests live separately in `apps/backend/tests/requisition/`. Split files as they grow. Domain functions return new values rather than changing their inputs. No generic repository layer: sqlc already provides one.
+Tests live separately in `tests/requisition/`. Split files as they grow. Domain functions return new values rather than changing their inputs. No generic repository layer: sqlc already provides one.
 
 ## 5. Platform packages
 

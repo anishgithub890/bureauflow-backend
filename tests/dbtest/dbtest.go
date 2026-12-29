@@ -46,7 +46,7 @@ func startPostgres() (URLs, error) {
 	defer cancel()
 
 	_, self, _, _ := runtime.Caller(0)
-	script := filepath.Join(filepath.Dir(self), "../../../../infrastructure/docker/postgres/10-roles.sh")
+	script := filepath.Join(filepath.Dir(self), "../../infrastructure/docker/postgres/10-roles.sh")
 
 	// Testcontainers' reaper removes the container when the test process ends.
 	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{

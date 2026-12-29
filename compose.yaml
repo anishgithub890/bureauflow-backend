@@ -5,7 +5,7 @@ x-backend: &backend
   image: bureauflow-backend:dev
   build:
     context: .
-    dockerfile: apps/backend/Dockerfile
+    dockerfile: Dockerfile
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]

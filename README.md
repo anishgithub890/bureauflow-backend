@@ -1,11 +1,11 @@
-# BureauFlow
+# BureauFlow Backend
 
-Procurement control for small companies: from request to resolution. The backend is under construction; see the [documentation](docs/README.md) and the [specification](BureauFlow_v2_Master_Specification.md).
+Procurement control for small companies: from request to resolution. This repository holds the Go API and worker, and the API contract the frontend will be generated from. It is under construction; see the [documentation](docs/README.md) and the [specification](BureauFlow_v2_Master_Specification.md).
 
 **Status:** foundation only. The API answers health checks; there are no business endpoints yet.
 
 ## Start
-You need Docker, Make and OpenSSL. Development also needs the Go version in `apps/backend/go.mod`.
+You need Docker, Make and OpenSSL. Development also needs the Go version in `go.mod`.
 
 ```bash
 make dev
@@ -25,10 +25,10 @@ Run `make` to list all commands. Before pushing: `make lint coverage vuln genera
 | Path | Content |
 |---|---|
 | `api/openapi.yaml` | API contract; Go code is generated from it |
-| `apps/backend/cmd` | `api`, `worker` and `migrate` programs |
-| `apps/backend/internal/platform` | Configuration, database, HTTP |
-| `apps/backend/tests` | All tests, one folder per package, plus the `dbtest` helper |
-| `apps/backend/migrations` | Database changes, in order; never edit one that has been released |
+| `cmd` | `api`, `worker` and `migrate` programs |
+| `internal/platform` | Configuration, database, HTTP |
+| `tests` | All tests, one folder per package, plus the `dbtest` helper |
+| `migrations` | Database changes, in order; never edit one that has been released |
 | `infrastructure/docker/postgres` | Database roles, created on first start only |
 
 Changing a password in `.env` after the first start does not change it in the existing database.

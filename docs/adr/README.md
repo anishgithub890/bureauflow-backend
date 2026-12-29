@@ -17,3 +17,4 @@ All were accepted by the owner on 2026-12-29.
 | [0011](0011-document-lifecycles.md) | Filling gaps in document lifecycles |
 | [0012](0012-attachments-after-scanning.md) | No file uploads until scanning works |
 | [0013](0013-rate-limits-without-redis.md) | Rate limiting when Redis is down |
+| [0014](0014-separate-repositories.md) | Separate repositories for backend and frontend |

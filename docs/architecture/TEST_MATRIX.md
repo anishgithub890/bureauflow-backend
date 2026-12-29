@@ -4,7 +4,7 @@ Status: N09 is covered by slice 1; everything else is planned. Mark a row done o
 
 Integration tests use real PostgreSQL through Testcontainers and connect as `bf_app` or `bf_worker`, never as the owner, so RLS and grants are really exercised.
 
-All tests live in `apps/backend/tests/<package>`, apart from the code they test, so they use only exported functions. `tests/dbtest` starts the test database.
+All tests live in `tests/<package>`, apart from the code they test, so they use only exported functions. `tests/dbtest` starts the test database.
 
 ## Functional requirements
 
