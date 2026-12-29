@@ -44,12 +44,13 @@ func toSummary(o store.ListOrdersRow) openapi.PurchaseOrderSummary {
 }
 
 func toOrder(o store.ListOrdersRow, rows []store.LinesOfRow, history []openapi.ApprovalTask) (openapi.PurchaseOrder, error) {
-	lines := make([]openapi.PriceLine, len(rows))
+	lines := make([]openapi.PurchaseOrderLine, len(rows))
 	for i, l := range rows {
-		lines[i] = openapi.PriceLine{
+		lines[i] = openapi.PurchaseOrderLine{
 			Id: l.ID, Position: int(l.Position), Kind: openapi.PriceLineKind(l.Kind), RequisitionLineId: l.RequisitionLineID,
 			Description: l.Description, Unit: l.Unit, Quantity: l.Quantity, UnitPriceMinor: l.UnitPriceMinor,
 			TaxRateBps: int(l.TaxRateBps), NetMinor: l.NetMinor, TaxMinor: l.TaxMinor, GrossMinor: l.GrossMinor,
+			AcceptedQuantity: l.AcceptedQty, ShortClosedQuantity: l.ShortClosedQty, InvoicedQuantity: l.InvoicedQty,
 		}
 	}
 	order := openapi.PurchaseOrder{

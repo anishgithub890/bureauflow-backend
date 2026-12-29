@@ -14,8 +14,8 @@ Each has a working default, so none blocks building. "Needed by" is when changin
 | Q8 | Are unit prices below one fils needed? | No; price by box | Slice 3 |
 | Q9 | Can a pilot customer always involve two people? | Yes; no bypass | Pilot |
 | Q10 | Is Apache-2.0 the right licence for a commercial product? | No licence file. The repository is already public, so others may read it but have no right to use it | Now |
-| Q11 | Suppliers may calculate **VAT on the total** instead of per line, which can differ by a few fils and fail the zero-tolerance match. Allow a small rounding difference? | No tolerance, as the specification says. Check real supplier invoices first | Slice 5 |
-| Q12 | One bank transfer often pays several invoices. May they share a **payment reference**? | No, as the specification says; add a suffix | Slice 5 |
+| Q11 | Suppliers may calculate **VAT on the total** instead of per line, which can differ by a few fils and fail the zero-tolerance match. Allow a small rounding difference? | **Decided by the owner, 2026-12-29:** round VAT on each line. No tolerance, as the specification says; still check real supplier invoices | Slice 5 |
+| Q12 | One bank transfer often pays several invoices. May they share a **payment reference**? | **Decided by the owner, 2026-12-29:** yes, which changes the specification's rule. The same reference is still refused twice on one invoice | Slice 5 |
 | Q13 | How long must records be kept, and may anything be deleted? | Nothing is deleted. Needs qualified advice | Pilot |
 
 Q3, Q5, Q7, Q9, Q11 and Q12 are good questions for the discovery interviews. No interviews have been held yet.

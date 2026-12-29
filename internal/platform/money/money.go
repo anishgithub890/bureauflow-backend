@@ -29,9 +29,23 @@ var (
 // Quantity counts thousandths of a unit.
 type Quantity int64
 
+// String writes a quantity the way the API and the database do, for example "2.500".
+func (q Quantity) String() string {
+	return fmt.Sprintf("%d.%0*d", q/thousandths, fractionDigits, q%thousandths)
+}
+
 // ParseQuantity reads a positive decimal with at most three decimal places. The API
 // contract has already limited its length.
 func ParseQuantity(text string) (Quantity, error) {
+	quantity, err := ParseQuantityOrZero(text)
+	if err == nil && quantity == 0 {
+		return 0, ErrQuantity
+	}
+	return quantity, err
+}
+
+// ParseQuantityOrZero is ParseQuantity for quantities that may be zero.
+func ParseQuantityOrZero(text string) (Quantity, error) {
 	whole, fraction, _ := strings.Cut(text, ".")
 	if whole == "" || len(fraction) > fractionDigits {
 		return 0, ErrQuantity
@@ -42,9 +56,6 @@ func ParseQuantity(text string) (Quantity, error) {
 			return 0, ErrQuantity
 		}
 		value = value*10 + int64(digit-'0')
-	}
-	if value == 0 {
-		return 0, ErrQuantity
 	}
 	return Quantity(value), nil
 }

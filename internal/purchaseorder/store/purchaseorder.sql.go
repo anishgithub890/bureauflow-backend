@@ -91,9 +91,34 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) error 
 	return err
 }
 
+const insertShortClose = `-- name: InsertShortClose :exec
+INSERT INTO po_short_closes (id, organization_id, purchase_order_id, reason, actor_id)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type InsertShortCloseParams struct {
+	ID              uuid.UUID
+	OrganizationID  uuid.UUID
+	PurchaseOrderID uuid.UUID
+	Reason          string
+	ActorID         uuid.UUID
+}
+
+func (q *Queries) InsertShortClose(ctx context.Context, arg InsertShortCloseParams) error {
+	_, err := q.db.Exec(ctx, insertShortClose,
+		arg.ID,
+		arg.OrganizationID,
+		arg.PurchaseOrderID,
+		arg.Reason,
+		arg.ActorID,
+	)
+	return err
+}
+
 const linesOf = `-- name: LinesOf :many
 SELECT id, position, kind, requisition_line_id, description, unit, quantity::text AS quantity, unit_price_minor,
-  tax_rate_bps, net_minor, tax_minor, gross_minor
+  tax_rate_bps, net_minor, tax_minor, gross_minor, accepted_qty::text AS accepted_qty,
+  short_closed_qty::text AS short_closed_qty, invoiced_qty::text AS invoiced_qty
 FROM purchase_order_lines WHERE organization_id = $1 AND purchase_order_id = $2 ORDER BY position
 `
 
@@ -115,6 +140,9 @@ type LinesOfRow struct {
 	NetMinor          int64
 	TaxMinor          int64
 	GrossMinor        int64
+	AcceptedQty       string
+	ShortClosedQty    string
+	InvoicedQty       string
 }
 
 func (q *Queries) LinesOf(ctx context.Context, arg LinesOfParams) ([]LinesOfRow, error) {
@@ -139,6 +167,9 @@ func (q *Queries) LinesOf(ctx context.Context, arg LinesOfParams) ([]LinesOfRow,
 			&i.NetMinor,
 			&i.TaxMinor,
 			&i.GrossMinor,
+			&i.AcceptedQty,
+			&i.ShortClosedQty,
+			&i.InvoicedQty,
 		); err != nil {
 			return nil, err
 		}
@@ -286,18 +317,82 @@ func (q *Queries) LiveOrderExists(ctx context.Context, arg LiveOrderExistsParams
 	return exists, err
 }
 
+const lockLines = `-- name: LockLines :many
+SELECT id, position, description, unit, quantity::text AS quantity, unit_price_minor, tax_rate_bps,
+  accepted_qty::text AS accepted_qty, short_closed_qty::text AS short_closed_qty, invoiced_qty::text AS invoiced_qty,
+  committed_minor
+FROM purchase_order_lines WHERE organization_id = $1 AND purchase_order_id = $2
+ORDER BY id FOR NO KEY UPDATE
+`
+
+type LockLinesParams struct {
+	OrganizationID  uuid.UUID
+	PurchaseOrderID uuid.UUID
+}
+
+type LockLinesRow struct {
+	ID             uuid.UUID
+	Position       int16
+	Description    string
+	Unit           string
+	Quantity       string
+	UnitPriceMinor int64
+	TaxRateBps     int32
+	AcceptedQty    string
+	ShortClosedQty string
+	InvoicedQty    string
+	CommittedMinor int64
+}
+
+func (q *Queries) LockLines(ctx context.Context, arg LockLinesParams) ([]LockLinesRow, error) {
+	rows, err := q.db.Query(ctx, lockLines, arg.OrganizationID, arg.PurchaseOrderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockLinesRow
+	for rows.Next() {
+		var i LockLinesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Position,
+			&i.Description,
+			&i.Unit,
+			&i.Quantity,
+			&i.UnitPriceMinor,
+			&i.TaxRateBps,
+			&i.AcceptedQty,
+			&i.ShortClosedQty,
+			&i.InvoicedQty,
+			&i.CommittedMinor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockOrder = `-- name: LockOrder :one
 SELECT po.id, po.state, po.requisition_id, po.supplier_id, po.budget_id, po.delivery_date, po.delivery_address, po.notes,
   po.gross_minor, po.created_by, po.version, r.project_id, r.requester_id, sel.selected_by
 FROM purchase_orders po
 JOIN requisitions r ON r.organization_id = po.organization_id AND r.id = po.requisition_id
 JOIN quotation_selections sel ON sel.organization_id = po.organization_id AND sel.id = po.selection_id
-WHERE po.organization_id = $1 AND po.id = $2 FOR NO KEY UPDATE OF po
+WHERE po.organization_id = $1 AND po.id = $2
+  AND ($3::uuid IS NULL OR EXISTS (
+    SELECT 1 FROM project_members pm WHERE pm.organization_id = r.organization_id
+      AND pm.project_id = r.project_id AND pm.membership_id = $3))
+FOR NO KEY UPDATE OF po
 `
 
 type LockOrderParams struct {
 	OrganizationID uuid.UUID
 	ID             uuid.UUID
+	AssignedTo     *uuid.UUID
 }
 
 type LockOrderRow struct {
@@ -317,8 +412,9 @@ type LockOrderRow struct {
 	SelectedBy      uuid.UUID
 }
 
+// assigned_to limits it to one member's projects; NULL accepts any project.
 func (q *Queries) LockOrder(ctx context.Context, arg LockOrderParams) (LockOrderRow, error) {
-	row := q.db.QueryRow(ctx, lockOrder, arg.OrganizationID, arg.ID)
+	row := q.db.QueryRow(ctx, lockOrder, arg.OrganizationID, arg.ID, arg.AssignedTo)
 	var i LockOrderRow
 	err := row.Scan(
 		&i.ID,
@@ -362,6 +458,28 @@ func (q *Queries) MarkIssued(ctx context.Context, arg MarkIssuedParams) error {
 		arg.ID,
 	)
 	return err
+}
+
+const orderVisible = `-- name: OrderVisible :one
+SELECT EXISTS (
+  SELECT 1 FROM purchase_orders po JOIN requisitions r ON r.organization_id = po.organization_id AND r.id = po.requisition_id
+  WHERE po.organization_id = $1 AND po.id = $2
+    AND ($3::uuid IS NULL OR EXISTS (
+      SELECT 1 FROM project_members pm WHERE pm.organization_id = r.organization_id
+        AND pm.project_id = r.project_id AND pm.membership_id = $3)))
+`
+
+type OrderVisibleParams struct {
+	OrganizationID uuid.UUID
+	ID             uuid.UUID
+	AssignedTo     *uuid.UUID
+}
+
+func (q *Queries) OrderVisible(ctx context.Context, arg OrderVisibleParams) (bool, error) {
+	row := q.db.QueryRow(ctx, orderVisible, arg.OrganizationID, arg.ID, arg.AssignedTo)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const printedDetails = `-- name: PrintedDetails :one
@@ -426,21 +544,6 @@ func (q *Queries) QuotationRequisition(ctx context.Context, arg QuotationRequisi
 	return requisition_id, err
 }
 
-const releaseLines = `-- name: ReleaseLines :exec
-UPDATE purchase_order_lines SET committed_minor = 0
-WHERE organization_id = $1 AND purchase_order_id = $2
-`
-
-type ReleaseLinesParams struct {
-	OrganizationID  uuid.UUID
-	PurchaseOrderID uuid.UUID
-}
-
-func (q *Queries) ReleaseLines(ctx context.Context, arg ReleaseLinesParams) error {
-	_, err := q.db.Exec(ctx, releaseLines, arg.OrganizationID, arg.PurchaseOrderID)
-	return err
-}
-
 const requisitionOf = `-- name: RequisitionOf :one
 SELECT requisition_id FROM purchase_orders WHERE organization_id = $1 AND id = $2
 `
@@ -455,6 +558,33 @@ func (q *Queries) RequisitionOf(ctx context.Context, arg RequisitionOfParams) (u
 	var requisition_id uuid.UUID
 	err := row.Scan(&requisition_id)
 	return requisition_id, err
+}
+
+const saveLine = `-- name: SaveLine :exec
+UPDATE purchase_order_lines SET accepted_qty = $1::text::numeric, short_closed_qty = $2::text::numeric,
+  invoiced_qty = $3::text::numeric, committed_minor = $4
+WHERE organization_id = $5 AND id = $6
+`
+
+type SaveLineParams struct {
+	AcceptedQty    string
+	ShortClosedQty string
+	InvoicedQty    string
+	CommittedMinor int64
+	OrganizationID uuid.UUID
+	ID             uuid.UUID
+}
+
+func (q *Queries) SaveLine(ctx context.Context, arg SaveLineParams) error {
+	_, err := q.db.Exec(ctx, saveLine,
+		arg.AcceptedQty,
+		arg.ShortClosedQty,
+		arg.InvoicedQty,
+		arg.CommittedMinor,
+		arg.OrganizationID,
+		arg.ID,
+	)
+	return err
 }
 
 const selectedQuotation = `-- name: SelectedQuotation :one

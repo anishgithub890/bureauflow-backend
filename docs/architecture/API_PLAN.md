@@ -1,30 +1,8 @@
-# API Plan for Slices 5 to 7
+# API Plan for Slices 6 and 7
 
 Status: approved 2026-12-29. This lists every endpoint still to come. Exact schemas are added to [`openapi.yaml`](../../api/openapi.yaml) as the first step of each slice, so the frontend can start on them while the backend is built.
 
 All conventions of the current contract apply. **K** means the call needs an `Idempotency-Key`. **V** means the body carries the `version` it is based on.
-
-## Slice 5: receipt, invoice, payment
-
-| Method and path | Permission | Notes |
-|---|---|---|
-| GET /purchase-orders/{id}/receipts, /receipts/{id} | po.read | |
-| POST /purchase-orders/{id}/receipts | receipt.post | Creates a draft |
-| PATCH /receipts/{id} | receipt.post | V. Drafts only |
-| POST /receipts/{id}/post | receipt.post | K, V |
-| POST /receipts/{id}/reverse | receipt.post | K. Reason required |
-| POST /purchase-orders/{id}/short-close | po.issue | K. Reason required |
-| POST /purchase-orders/{id}/close | po.manage | K |
-| GET /invoices, /invoices/{id} | invoice.read | Detail shows ordered, accepted, already invoiced and invoiced quantity per line |
-| POST /invoices | invoice.enter | K |
-| PATCH /invoices/{id} | invoice.enter | V. Only by the person who entered it, before authorization |
-| POST /invoices/{id}/match | invoice.enter or invoice.authorize | Returns every mismatch |
-| POST /invoices/{id}/void | invoice.enter | K. Before authorization; reason required |
-| POST /invoices/{id}/authorize | invoice.authorize | K |
-| POST /invoices/{id}/reverse | invoice.authorize | K. Reason required ([ADR 0015](../adr/0015-correcting-invoices-and-payments.md)) |
-| GET /invoices/{id}/payments | invoice.read | |
-| POST /invoices/{id}/payments | payment.record | K |
-| POST /payments/{id}/reverse | payment.record | K. Reason required |
 
 ## Slice 6: notifications, attachments, reports
 

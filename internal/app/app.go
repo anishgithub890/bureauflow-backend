@@ -12,8 +12,10 @@ import (
 	"bureauflow/internal/authorization"
 	"bureauflow/internal/budget"
 	"bureauflow/internal/identity"
+	"bureauflow/internal/invoice"
 	"bureauflow/internal/openapi"
 	"bureauflow/internal/organization"
+	"bureauflow/internal/payment"
 	"bureauflow/internal/platform/apperr"
 	"bureauflow/internal/platform/contract"
 	"bureauflow/internal/platform/database"
@@ -22,6 +24,7 @@ import (
 	"bureauflow/internal/project"
 	"bureauflow/internal/purchaseorder"
 	"bureauflow/internal/quotation"
+	"bureauflow/internal/receiving"
 	"bureauflow/internal/requisition"
 	"bureauflow/internal/supplier"
 	"bureauflow/internal/workflow"
@@ -51,6 +54,9 @@ type (
 	supplierHandler     struct{ *supplier.Handler }
 	quotationHandler    struct{ *quotation.Handler }
 	orderHandler        struct{ *purchaseorder.Handler }
+	receiptHandler      struct{ *receiving.Handler }
+	invoiceHandler      struct{ *invoice.Handler }
+	paymentHandler      struct{ *payment.Handler }
 )
 
 // server implements openapi.StrictServerInterface with the handlers of each module.
@@ -64,6 +70,9 @@ type server struct {
 	supplierHandler
 	quotationHandler
 	orderHandler
+	receiptHandler
+	invoiceHandler
+	paymentHandler
 }
 
 // Mount adds the API routes to router.
@@ -93,7 +102,10 @@ func Mount(router chi.Router, deps Dependencies) error {
 		requisitionHandler: requisitionHandler{requisition.NewHandler(requisition.NewService(guard, purchaseorder.LiveOrders{}))},
 		supplierHandler:    supplierHandler{supplier.NewHandler(supplier.NewService(guard))},
 		quotationHandler:   quotationHandler{quotation.NewHandler(quotation.NewService(guard, purchaseorder.LiveOrders{}))},
-		orderHandler:       orderHandler{purchaseorder.NewHandler(purchaseorder.NewService(guard))},
+		orderHandler:       orderHandler{purchaseorder.NewHandler(purchaseorder.NewService(guard, invoice.Directory{}))},
+		receiptHandler:     receiptHandler{receiving.NewHandler(receiving.NewService(guard, invoice.Directory{}))},
+		invoiceHandler:     invoiceHandler{invoice.NewHandler(invoice.NewService(guard))},
+		paymentHandler:     paymentHandler{payment.NewHandler(payment.NewService(guard))},
 	}
 	malformed := func(w http.ResponseWriter, r *http.Request, _ error) {
 		writeError(w, r, apperr.Malformed("The request could not be read."))

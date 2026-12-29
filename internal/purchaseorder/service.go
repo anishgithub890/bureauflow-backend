@@ -29,11 +29,14 @@ import (
 )
 
 const (
-	stateDraft           = "DRAFT"
-	statePendingApproval = "PENDING_APPROVAL"
-	stateApproved        = "APPROVED"
-	stateIssued          = "ISSUED"
-	stateCancelled       = "CANCELLED"
+	stateDraft             = "DRAFT"
+	statePendingApproval   = "PENDING_APPROVAL"
+	stateApproved          = "APPROVED"
+	stateIssued            = "ISSUED"
+	statePartiallyReceived = "PARTIALLY_RECEIVED"
+	stateReceived          = "RECEIVED"
+	stateClosed            = "CLOSED"
+	stateCancelled         = "CANCELLED"
 )
 
 // Service implements the use cases of this module.
@@ -44,10 +47,14 @@ type Service struct {
 	ledger       budget.Ledger
 	approvals    workflow.Engine
 	live         LiveOrders
+	directory    Directory
+	invoices     SettlementChecker
 }
 
 // NewService returns a Service.
-func NewService(guard *authorization.Guard) *Service { return &Service{guard: guard} }
+func NewService(guard *authorization.Guard, invoices SettlementChecker) *Service {
+	return &Service{guard: guard, invoices: invoices}
+}
 
 // LiveOrders implements requisition.OrderGuard and quotation.OrderGuard.
 type LiveOrders struct{}

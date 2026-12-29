@@ -106,8 +106,8 @@ func (s shop) orderAt(state string, requested, quoted int64) (order, requisition
 	return order, requisition
 }
 
-func (h *harness) exec(t *testing.T, sql string, args ...any) {
+func (h *harness) exec(t *testing.T, sql string) {
 	t.Helper()
-	_, err := h.admin.Exec(context.Background(), sql, args...)
+	_, err := h.admin.Exec(context.Background(), sql)
 	require.NoError(t, err)
 }

@@ -95,14 +95,14 @@ func (o office) decide(p person, task, verb string) response {
 	return o.call(p, "POST", "/approval-tasks/"+task+"/"+verb, object{"reason": "because"})
 }
 
-type balance struct{ Allocated, Reserved, Committed, Available int64 }
+type balance struct{ Allocated, Reserved, Committed, Spent, Available int64 }
 
 func (o office) balance() balance {
 	o.h.t.Helper()
 	budgets := o.h.must(200, o.call(o.Finance.person, "GET", "/budgets?project_id="+o.Project, nil)).list()
 	require.Len(o.h.t, budgets, 1)
 	amount := func(key string) int64 { return int64(budgets[0][key].(float64)) }
-	return balance{amount("allocated_minor"), amount("reserved_minor"), amount("committed_minor"), amount("available_minor")}
+	return balance{amount("allocated_minor"), amount("reserved_minor"), amount("committed_minor"), amount("spent_minor"), amount("available_minor")}
 }
 
 // requireLedgerMatches compares every cached total with the ledger. The database keeps
@@ -127,6 +127,26 @@ func (h *harness) requireLedgerMatches(t *testing.T) {
 			WHERE b.committed_minor <> coalesce(c, 0)`,
 		"order totals": `SELECT count(*) FROM purchase_orders po WHERE po.gross_minor <>
 			(SELECT sum(gross_minor) FROM purchase_order_lines l WHERE l.purchase_order_id = po.id)`,
+		"order lines and receipts": `SELECT count(*) FROM purchase_order_lines p WHERE p.accepted_qty <> (
+			SELECT coalesce(sum(l.accepted_qty), 0) FROM goods_receipt_lines l JOIN goods_receipts g ON g.id = l.goods_receipt_id
+			WHERE l.purchase_order_line_id = p.id AND g.state = 'POSTED')`,
+		"order lines and invoices": `SELECT count(*) FROM purchase_order_lines p WHERE p.invoiced_qty <> (
+			SELECT coalesce(sum(l.quantity), 0) FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
+			WHERE l.purchase_order_line_id = p.id AND i.state IN ('AUTHORIZED', 'PARTIALLY_PAID', 'PAID'))`,
+		"receipt allocations": `SELECT count(*) FROM goods_receipt_lines l WHERE l.allocated_qty <> (
+			SELECT coalesce(sum(a.quantity), 0) FROM invoice_receipt_allocations a
+			WHERE a.goods_receipt_line_id = l.id AND a.released_at IS NULL)`,
+		"invoice allocations": `SELECT count(*) FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
+			WHERE (SELECT coalesce(sum(a.quantity), 0) FROM invoice_receipt_allocations a
+				WHERE a.invoice_line_id = l.id AND a.released_at IS NULL)
+			  <> CASE WHEN i.state IN ('AUTHORIZED', 'PARTIALLY_PAID', 'PAID') THEN l.quantity ELSE 0 END`,
+		"payments": `SELECT count(*) FROM invoices i WHERE i.paid_minor <> (SELECT coalesce(sum(amount_minor), 0)
+			FROM payment_records p WHERE p.invoice_id = i.id AND p.state = 'RECORDED')`,
+		"spending": `SELECT count(*) FROM budgets b WHERE b.spent_minor <> (SELECT coalesce(sum(i.gross_minor), 0)
+			FROM invoices i JOIN purchase_orders po ON po.id = i.purchase_order_id
+			WHERE po.budget_id = b.id AND i.state IN ('AUTHORIZED', 'PARTIALLY_PAID', 'PAID'))`,
+		"finished orders": `SELECT count(*) FROM purchase_orders po WHERE state IN ('CLOSED', 'CANCELLED') AND EXISTS (
+			SELECT 1 FROM purchase_order_lines l WHERE l.purchase_order_id = po.id AND l.committed_minor <> 0)`,
 	} {
 		var wrong int
 		require.NoError(t, h.admin.QueryRow(context.Background(), sql).Scan(&wrong))

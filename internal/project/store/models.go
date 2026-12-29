@@ -109,6 +109,37 @@ type DocumentCounter struct {
 	LastValue      int64
 }
 
+type GoodsReceipt struct {
+	ID              uuid.UUID
+	OrganizationID  uuid.UUID
+	PurchaseOrderID uuid.UUID
+	Number          *string
+	State           string
+	ReceivedOn      time.Time
+	DeliveryNote    string
+	Remarks         string
+	ReceivedBy      uuid.UUID
+	PostedAt        *time.Time
+	ReversalReason  *string
+	ReversedBy      *uuid.UUID
+	ReversedAt      *time.Time
+	Version         int32
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type GoodsReceiptLine struct {
+	ID                  uuid.UUID
+	OrganizationID      uuid.UUID
+	PurchaseOrderID     uuid.UUID
+	GoodsReceiptID      uuid.UUID
+	PurchaseOrderLineID uuid.UUID
+	AcceptedQty         pgtype.Numeric
+	RejectedQty         pgtype.Numeric
+	RejectionReason     string
+	AllocatedQty        pgtype.Numeric
+}
+
 type IdempotencyKey struct {
 	OrganizationID uuid.UUID
 	ActorID        uuid.UUID
@@ -135,6 +166,74 @@ type InvitationRole struct {
 	OrganizationID uuid.UUID
 	InvitationID   uuid.UUID
 	RoleID         uuid.UUID
+}
+
+type Invoice struct {
+	ID               uuid.UUID
+	OrganizationID   uuid.UUID
+	PurchaseOrderID  uuid.UUID
+	SupplierID       uuid.UUID
+	SupplierNumber   string
+	NumberKey        string
+	LooseKey         string
+	InvoiceDate      time.Time
+	DueDate          *time.Time
+	State            string
+	Currency         string
+	StatedNetMinor   int64
+	StatedTaxMinor   int64
+	StatedGrossMinor int64
+	NetMinor         int64
+	TaxMinor         int64
+	GrossMinor       int64
+	PaidMinor        int64
+	EnteredBy        uuid.UUID
+	AuthorizedBy     *uuid.UUID
+	AuthorizedAt     *time.Time
+	ReversalReason   *string
+	ReversedBy       *uuid.UUID
+	ReversedAt       *time.Time
+	Version          int32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type InvoiceLine struct {
+	ID                     uuid.UUID
+	OrganizationID         uuid.UUID
+	PurchaseOrderID        uuid.UUID
+	InvoiceID              uuid.UUID
+	PurchaseOrderLineID    uuid.UUID
+	Position               int16
+	Quantity               pgtype.Numeric
+	Unit                   string
+	UnitPriceMinor         int64
+	TaxRateBps             int32
+	NetMinor               int64
+	TaxMinor               int64
+	GrossMinor             int64
+	CommittedReleasedMinor int64
+}
+
+type InvoiceMatch struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	InvoiceID      uuid.UUID
+	Result         string
+	Mismatches     []byte
+	RunBy          uuid.UUID
+	CreatedAt      time.Time
+}
+
+type InvoiceReceiptAllocation struct {
+	ID                  uuid.UUID
+	OrganizationID      uuid.UUID
+	PurchaseOrderLineID uuid.UUID
+	InvoiceLineID       uuid.UUID
+	GoodsReceiptLineID  uuid.UUID
+	Quantity            pgtype.Numeric
+	CreatedAt           time.Time
+	ReleasedAt          *time.Time
 }
 
 type MemberRole struct {
@@ -184,8 +283,34 @@ type OutboxEvent struct {
 	ProcessedAt    *time.Time
 }
 
+type PaymentRecord struct {
+	ID             uuid.UUID
+	OrganizationID uuid.UUID
+	InvoiceID      uuid.UUID
+	State          string
+	AmountMinor    int64
+	Currency       string
+	PaidOn         time.Time
+	Reference      string
+	ReferenceKey   string
+	RecordedBy     uuid.UUID
+	ReversalReason *string
+	ReversedBy     *uuid.UUID
+	ReversedAt     *time.Time
+	CreatedAt      time.Time
+}
+
 type Permission struct {
 	Key string
+}
+
+type PoShortClose struct {
+	ID              uuid.UUID
+	OrganizationID  uuid.UUID
+	PurchaseOrderID uuid.UUID
+	Reason          string
+	ActorID         uuid.UUID
+	CreatedAt       time.Time
 }
 
 type Project struct {

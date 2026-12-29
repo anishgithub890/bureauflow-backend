@@ -1,6 +1,6 @@
 # Database Design
 
-Status: slices 1 to 4 are built, and the files in [`migrations`](../../migrations) are the truth for them. The later migrations in section 6 were approved on 2026-12-29 and are not built yet.
+Status: slices 1 to 5 are built, and the files in [`migrations`](../../migrations) are the truth for them. The later migrations in section 6 were approved on 2026-12-29 and are not built yet.
 
 ## 1. Conventions
 
@@ -74,7 +74,7 @@ Every table also has `id`, `organization_id`, `created_at`, tenant foreign keys,
 
 `supplier.read` and `quotation.read` are added to the roles of every organization.
 
-### Migration 6 (slice 5)
+### Migration 6 (slice 5, built)
 
 | Table | Main columns and rules |
 |---|---|
@@ -85,7 +85,7 @@ Every table also has `id`, `organization_id`, `created_at`, tenant foreign keys,
 | invoice_lines | PO line, quantity, unit, price, tax, totals, `committed_released_minor` (what a reversal restores). One line per PO line and invoice |
 | invoice_matches | append-only: result and all reasons of each run, `run_by` |
 | invoice_receipt_allocations | invoice line, receipt line, `quantity > 0`, `released_at` when reversed |
-| payment_records | invoice, `amount_minor > 0`, `paid_on`, `reference`, `recorded_by`, reversal reason, person and time. Unique reference per tenant while not reversed |
+| payment_records | invoice, `amount_minor > 0`, `paid_on`, `reference`, `recorded_by`, reversal reason, person and time. Unique reference per invoice while not reversed; one transfer may pay several invoices |
 
 `budget_movements` gains the type `REVERSE_RECOGNITION` (committed at least 0, spent below 0), and `RECOGNIZE` accepts a commitment change of 0. The unique source rule still allows each once per invoice.
 

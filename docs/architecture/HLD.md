@@ -34,7 +34,7 @@ Authorization runs inside the transaction, so a membership revoked a moment earl
 
 ## 3. Modules
 
-Code lives in `internal/<module>`. A module may use only the public interface of the modules listed for it. Only the owner of a table writes it. Reads may join a few tables of other modules where a separate call would be slower or could race: `users`, `roles`, `memberships` and project assignments anywhere, the requisition and order header in the approval inbox, and, for quotations and orders, the requisition, quotation, supplier and organization rows they are built from.
+Code lives in `internal/<module>`. A module may use only the public interface of the modules listed for it. Only the owner of a table writes it. Reads may join a few tables of other modules where a separate call would be slower or could race: `users`, `roles`, `memberships` and project assignments anywhere, the requisition and order header in the approval inbox, and, for quotations and orders, the requisition, quotation, supplier and organization rows they are built from. Receipts, invoices and payments join the order, requisition and supplier they belong to.
 
 | Module | Owns | May call |
 |---|---|---|
@@ -67,7 +67,8 @@ Some calls would point backwards and create cycles. In each, the lower module de
 | `organization.RevocationHook` | project | Remove project assignments when a member leaves |
 | `organization.TenantSeeder` | workflow | Create default approval policies for a new tenant |
 | `workflow.SubjectHandler` | requisition, purchaseorder | React to an approved or rejected subject |
-| `purchaseorder.SettlementChecker` | invoice | Confirm nothing is unpaid before closing |
+| `purchaseorder.SettlementChecker` | invoice | Confirm that no invoice is open before closing or cancelling |
+| `receiving.MatchInvalidator` | invoice | Mark matches as out of date when accepted goods change |
 | `requisition.OrderGuard`, `quotation.OrderGuard` | purchaseorder | Block cancelling or reselecting while an order exists |
 
 Import rules are enforced in CI by a `depguard` configuration.

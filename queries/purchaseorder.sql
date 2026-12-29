@@ -57,19 +57,49 @@ ORDER BY po.created_at DESC, po.id DESC LIMIT @row_limit;
 
 -- name: LinesOf :many
 SELECT id, position, kind, requisition_line_id, description, unit, quantity::text AS quantity, unit_price_minor,
-  tax_rate_bps, net_minor, tax_minor, gross_minor
+  tax_rate_bps, net_minor, tax_minor, gross_minor, accepted_qty::text AS accepted_qty,
+  short_closed_qty::text AS short_closed_qty, invoiced_qty::text AS invoiced_qty
 FROM purchase_order_lines WHERE organization_id = @organization_id AND purchase_order_id = @purchase_order_id ORDER BY position;
 
 -- name: RequisitionOf :one
 SELECT requisition_id FROM purchase_orders WHERE organization_id = @organization_id AND id = @id;
 
+-- name: OrderVisible :one
+SELECT EXISTS (
+  SELECT 1 FROM purchase_orders po JOIN requisitions r ON r.organization_id = po.organization_id AND r.id = po.requisition_id
+  WHERE po.organization_id = @organization_id AND po.id = @id
+    AND (sqlc.narg(assigned_to)::uuid IS NULL OR EXISTS (
+      SELECT 1 FROM project_members pm WHERE pm.organization_id = r.organization_id
+        AND pm.project_id = r.project_id AND pm.membership_id = sqlc.narg(assigned_to))));
+
+-- name: LockLines :many
+SELECT id, position, description, unit, quantity::text AS quantity, unit_price_minor, tax_rate_bps,
+  accepted_qty::text AS accepted_qty, short_closed_qty::text AS short_closed_qty, invoiced_qty::text AS invoiced_qty,
+  committed_minor
+FROM purchase_order_lines WHERE organization_id = @organization_id AND purchase_order_id = @purchase_order_id
+ORDER BY id FOR NO KEY UPDATE;
+
+-- name: SaveLine :exec
+UPDATE purchase_order_lines SET accepted_qty = @accepted_qty::text::numeric, short_closed_qty = @short_closed_qty::text::numeric,
+  invoiced_qty = @invoiced_qty::text::numeric, committed_minor = @committed_minor
+WHERE organization_id = @organization_id AND id = @id;
+
+-- name: InsertShortClose :exec
+INSERT INTO po_short_closes (id, organization_id, purchase_order_id, reason, actor_id)
+VALUES (@id, @organization_id, @purchase_order_id, @reason, @actor_id);
+
 -- name: LockOrder :one
+-- assigned_to limits it to one member's projects; NULL accepts any project.
 SELECT po.id, po.state, po.requisition_id, po.supplier_id, po.budget_id, po.delivery_date, po.delivery_address, po.notes,
   po.gross_minor, po.created_by, po.version, r.project_id, r.requester_id, sel.selected_by
 FROM purchase_orders po
 JOIN requisitions r ON r.organization_id = po.organization_id AND r.id = po.requisition_id
 JOIN quotation_selections sel ON sel.organization_id = po.organization_id AND sel.id = po.selection_id
-WHERE po.organization_id = @organization_id AND po.id = @id FOR NO KEY UPDATE OF po;
+WHERE po.organization_id = @organization_id AND po.id = @id
+  AND (sqlc.narg(assigned_to)::uuid IS NULL OR EXISTS (
+    SELECT 1 FROM project_members pm WHERE pm.organization_id = r.organization_id
+      AND pm.project_id = r.project_id AND pm.membership_id = sqlc.narg(assigned_to)))
+FOR NO KEY UPDATE OF po;
 
 -- name: UpdateDraft :exec
 UPDATE purchase_orders SET delivery_date = @delivery_date, delivery_address = @delivery_address, notes = @notes,
@@ -94,8 +124,4 @@ WHERE organization_id = @organization_id AND id = @id;
 
 -- name: CommitLines :exec
 UPDATE purchase_order_lines SET committed_minor = gross_minor
-WHERE organization_id = @organization_id AND purchase_order_id = @purchase_order_id;
-
--- name: ReleaseLines :exec
-UPDATE purchase_order_lines SET committed_minor = 0
 WHERE organization_id = @organization_id AND purchase_order_id = @purchase_order_id;

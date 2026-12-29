@@ -1,6 +1,6 @@
 # Low-Level Design: States, Transactions, Rules
 
-Status: slices 1 to 4 are approved and built. The details for slices 5 to 7 were approved on 2026-12-29 and are not built yet. Endpoints are listed in the [API plan](API_PLAN.md), tables in the [database design](DATABASE_DESIGN.md).
+Status: slices 1 to 5 are approved and built. The details for slices 6 and 7 were approved on 2026-12-29 and are not built yet. Endpoints are listed in the [API plan](API_PLAN.md), tables in the [database design](DATABASE_DESIGN.md).
 
 ## 1. Lock order
 
@@ -11,8 +11,8 @@ Every transaction takes the locks it needs in this order, skipping any it does n
 3. requisition
 4. quotation
 5. purchase order, then its lines by ID
-6. goods receipt lines by ID
-7. invoice
+6. goods receipt or invoice
+7. goods receipt lines
 8. approval instance, then task
 9. budget adjustment
 10. **budget**
@@ -22,7 +22,7 @@ The budget comes late because it is the most contended row, so it is held for th
 
 Every change to a quotation, and creating or issuing a PO, holds the requisition. So a requisition cannot be cancelled, reselected or ordered twice at the same moment.
 
-If a request names a child (a task, a quotation or an invoice), read it without a lock to find its parent, lock in order, then read it again. Creating a receipt or an invoice locks its PO first, so it cannot race with closing.
+If a request names a child (a task, a quotation or an invoice), read it without a lock to find its parent, lock in order, then read it again. Every change to a receipt, an invoice or a payment locks its PO first, so none of them can race with each other or with closing.
 
 Isolation is `READ COMMITTED`. Deadlocks and serialization failures retry the whole transaction up to three times. `lock_timeout` is 5 s and returns 503.
 
@@ -57,9 +57,9 @@ stateDiagram-v2
   DRAFT --> CANCELLED
   PENDING_APPROVAL --> CANCELLED
   APPROVED --> CANCELLED
-  ISSUED --> CANCELLED: no posted receipt or open invoice
+  ISSUED --> CANCELLED: no open invoice
 ```
-A receipt reversal may move `RECEIVED` or `PARTIALLY_RECEIVED` back, based on what remains accepted. `PENDING_APPROVAL` and `APPROVED` are additions ([ADR 0011](../adr/0011-document-lifecycles.md)).
+A receipt reversal may move `RECEIVED` or `PARTIALLY_RECEIVED` back, based on what remains accepted. In `ISSUED` nothing is accepted. `PENDING_APPROVAL` and `APPROVED` are additions ([ADR 0011](../adr/0011-document-lifecycles.md)).
 
 ### Invoice
 ```mermaid
@@ -116,10 +116,10 @@ Available = allocated − reserved − committed − spent.
 
 - A cheaper quote keeps its full reservation until issue; `COMMIT` then frees the excess.
 - `c` is added up per line. For each line it is the invoiced gross, limited to the line's remaining commitment. If the quantity still to be invoiced is worth 0 fils, including when none is left, `c` is all of the remaining commitment.
-- `c` can be 0 when rounding of earlier partial invoices used up the commitment. The ledger must accept that, so slice 5 relaxes the rule for `RECOGNIZE` from `committed_delta < 0` to `<= 0`.
+- `c` can be 0 when rounding of earlier partial invoices used up the commitment. The ledger must accept that, so `RECOGNIZE` allows `committed_delta <= 0`.
 - Rounding can make partial invoices a few fils higher than the order. That difference needs available budget; without it, authorization returns `budget_exceeded` and finance adds a small adjustment.
 
-These rules were simulated with 4.3 million random histories of receipts, invoices, reversals and short-closes. Every order ended with no commitment and could be closed; the largest rounding excess was 6 fils. Slice 5 repeats this as a test against the real code.
+These rules were simulated with 4.3 million random histories of receipts, invoices, reversals and short-closes. Every order ended with no commitment and could be closed; the largest rounding excess was 6 fils. `tests/purchaseorder` repeats this with 40,000 new histories on every run of the tests.
 
 ### Worked example (matches the specification)
 AED 100,000 allocated, 65,000 spent, 20,000 committed leaves 15,000. An AED 18,000 request is refused, with a shortfall of AED 3,000 in the error.
@@ -179,30 +179,30 @@ Creating locks the requisition, requires a selected quote and no live PO, and co
 Requires `APPROVED`. Lock requisition, PO, budget. Assign the number (`PO-2027-000042`), copy the supplier's and the organization's printed details onto the PO, insert `COMMIT` (which releases the whole reservation and commits the PO's gross), set the PO to `ISSUED` and the requisition to `ORDERED`, record `po.issued`. The web app prints the PO from this fixed copy, so later changes to the supplier never alter an issued order.
 
 ### Cancel a PO
-Before issue: cancel any running approval; the requisition keeps its reservation. After issue: only while no receipt is posted and no invoice is open (void it first); release the whole commitment. This also needs `po.issue`. The requisition stays `ORDERED`; to buy again, raise a new one. A requisition cannot be cancelled while it has a live PO.
+Before issue: cancel any running approval; the requisition keeps its reservation. After issue: only while nothing is accepted and no invoice is open (void it first); release everything still committed, which is less than the PO total if it was short-closed before. This also needs `po.issue`. The requisition stays `ORDERED`; to buy again, raise a new one. A requisition cannot be cancelled while it has a live PO.
 
-### Post or reverse a receipt (slice 5)
-Lock the PO and its lines by ID. Accepted plus short-closed quantity cannot exceed the order; rejected quantity needs a reason and does not count. Update counters and PO state, and mark finished matches of this order as out of date. A reversal is refused if any of the receipt's quantity is allocated to an invoice.
+### Post or reverse a receipt
+Lock the PO and its lines by ID. Accepted plus short-closed quantity cannot exceed the order; rejected quantity needs a reason and does not count. Update counters and PO state, and mark finished matches of this order as out of date. A reversal is refused if any of the receipt's quantity is allocated to an invoice, or once the PO is closed.
 
-### Short-close a PO (slice 5)
-Allowed in `ISSUED` or `PARTIALLY_RECEIVED` once something has been accepted; otherwise cancel instead. It ends delivery of everything outstanding on all lines. For each line, keep the value of goods accepted but not yet invoiced, limited to the remaining commitment, and release the rest. The PO becomes `RECEIVED`.
+### Short-close a PO
+Allowed in `PARTIALLY_RECEIVED`. If nothing was accepted, cancel instead. It ends delivery of everything outstanding on all lines. For each line, keep the value of goods accepted but not yet invoiced, limited to the remaining commitment, and release the rest. The PO becomes `RECEIVED`.
 
-### Enter an invoice (slice 5)
+### Enter an invoice
 The PO must be issued and not cancelled. The supplier comes from the PO. The supplier's invoice number is compared after removing spaces and ignoring case, and is unique per supplier unless the invoice was voided or reversed. Two softer signs only produce a warning, `possible_duplicate`: a number that differs only in punctuation, or the same supplier, date and total. Only the person who entered an invoice may edit it, so there is always one clear answer for SOD3.
 
-### Authorize an invoice (slice 5)
-1. Lock PO, lines, receipt lines, invoice, budget.
+### Authorize an invoice
+1. Lock PO, lines, invoice. It must be `MATCHED`, or `MATCH_PENDING` because something changed since.
 2. The actor must not have entered the invoice.
 3. **Run the match again** under these locks. If it fails, commit the `EXCEPTION` result and return `match_failed`.
-4. Allocate receipt lines, oldest first; raise `invoiced_qty`; insert `RECOGNIZE`; set `AUTHORIZED`; mark other matches of this order as out of date; record `invoice.authorized`.
+4. Lock and allocate receipt lines, oldest first; raise `invoiced_qty`; insert `RECOGNIZE`; set `AUTHORIZED`; mark other matches of this order as out of date; record `invoice.authorized`.
 
-### Reverse an authorized invoice (slice 5)
+### Reverse an authorized invoice
 Same locks. Nothing may be paid. Remove its allocations from the receipt lines, lower `invoiced_qty`, insert `REVERSE_RECOGNITION`, restore each line's commitment, set `REVERSED`, record.
 
-### Record or reverse a payment (slice 5)
+### Record or reverse a payment
 Lock PO, then invoice. The recorder must not be its authorizer. The paid total cannot exceed the invoice gross, and the date cannot be in the future. No budget movement. A reversal lowers the paid total, corrects the invoice state and reopens a closed PO.
 
-### Close a PO (slice 5)
+### Close a PO
 Requires `RECEIVED`, no accepted quantity left to invoice (a remainder worth 0 fils is ignored), every invoice `PAID`, `VOIDED` or `REVERSED`, and no remaining commitment.
 
 ## 6. Three-way match
@@ -211,14 +211,13 @@ Tolerance is zero. Per invoice line, against its PO line:
 
 | Check | Failure code |
 |---|---|
-| Same supplier and currency | `supplier_mismatch`, `currency_mismatch` |
 | Same unit | `unit_mismatch` |
 | Same unit price | `price_mismatch` |
 | Same tax rate | `tax_mismatch` |
 | Quantity ≤ accepted − already invoiced | `quantity_exceeds_receipt` |
 | Stated totals equal calculated totals | `total_mismatch` |
 
-All failures are reported, not only the first. A failed match can be solved by a corrected invoice or a further receipt; there is no override in the pilot. Example: 100 ordered at AED 50, 80 accepted, 100 invoiced gives `quantity_exceeds_receipt` with an excess of 20 units, AED 1,000 before tax.
+The supplier and the currency need no check: an invoice always takes them from its PO. Spaces around a unit and its case do not matter. All failures are reported, not only the first. A failed match can be solved by a corrected invoice or a further receipt; there is no override in the pilot. Example: 100 ordered at AED 50, 80 accepted, 100 invoiced gives `quantity_exceeds_receipt` with an excess of 20 units, AED 1,000 before tax.
 
 ## 7. Permissions
 

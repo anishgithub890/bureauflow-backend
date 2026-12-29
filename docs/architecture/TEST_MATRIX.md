@@ -1,6 +1,6 @@
 # Requirements-to-Tests Matrix
 
-Status: slices 1 to 4 have tests: FR01–FR09, the cancelling part of FR14, N01–N03, N05–N12, SOD1, SOD2 and SOD5 of N04, and the worker part of FR16. FR15 is checked for every route that exists so far. Of the property tests, the first and last exist. Everything else is planned. Mark a row done only with a passing CI run.
+Status: slices 1 to 5 have tests: FR01–FR14, N01–N12, and the worker part of FR16. FR15 is checked for every route that exists so far. All property tests exist. Everything else is planned. Mark a row done only with a passing CI run.
 
 Integration tests use real PostgreSQL through Testcontainers and connect as `bf_app` or `bf_worker`, never as the owner, so RLS and grants are really exercised.
 
@@ -22,7 +22,7 @@ All tests live in `tests/<package>`, apart from the code they test, so they use 
 | FR10 | 5 | Several partial receipts; over-receipt refused; rejected goods not counted |
 | FR11 | 5 | Duplicate number refused despite spacing or case; each mismatch code triggered alone; 100 invoiced against 80 accepted flags 20 |
 | FR12 | 5 | Two simultaneous authorizations cannot share a received quantity |
-| FR13 | 5 | Overpayment refused; duplicate reference refused; budget unchanged by payment; reversing a payment and an invoice restores every total exactly ([ADR 0015](../adr/0015-correcting-invoices-and-payments.md)) |
+| FR13 | 5 | Overpayment refused; the same reference is refused twice on one invoice but accepted on another; budget unchanged by payment; reversing a payment and an invoice restores every total exactly ([ADR 0015](../adr/0015-correcting-invoices-and-payments.md)) |
 | FR14 | 4, 5 | Close refused with open obligations; cancel and short-close release the right commitment; close works when a remainder is worth 0 fils |
 | FR15 | 2–6 | Every endpoint tested with a second tenant: 404 and no content |
 | FR16 | 3, 6 | Worker crash, retry, lease expiry and dead-letter; one notification per event and recipient |

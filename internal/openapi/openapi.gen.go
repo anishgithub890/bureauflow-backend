@@ -77,6 +77,7 @@ const (
 	RELEASECOMMITMENT  BudgetMovementMovementType = "RELEASE_COMMITMENT"
 	RELEASERESERVATION BudgetMovementMovementType = "RELEASE_RESERVATION"
 	RESERVE            BudgetMovementMovementType = "RESERVE"
+	REVERSERECOGNITION BudgetMovementMovementType = "REVERSE_RECOGNITION"
 )
 
 // Valid indicates whether the value is a known member of the BudgetMovementMovementType enum.
@@ -93,6 +94,8 @@ func (e BudgetMovementMovementType) Valid() bool {
 	case RELEASERESERVATION:
 		return true
 	case RESERVE:
+		return true
+	case REVERSERECOGNITION:
 		return true
 	default:
 		return false
@@ -144,6 +147,63 @@ func (e Currency) Valid() bool {
 	}
 }
 
+// Defines values for InvoiceMatchResult.
+const (
+	InvoiceMatchResultEXCEPTION InvoiceMatchResult = "EXCEPTION"
+	InvoiceMatchResultMATCHED   InvoiceMatchResult = "MATCHED"
+)
+
+// Valid indicates whether the value is a known member of the InvoiceMatchResult enum.
+func (e InvoiceMatchResult) Valid() bool {
+	switch e {
+	case InvoiceMatchResultEXCEPTION:
+		return true
+	case InvoiceMatchResultMATCHED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvoiceState.
+const (
+	InvoiceStateAUTHORIZED    InvoiceState = "AUTHORIZED"
+	InvoiceStateDRAFT         InvoiceState = "DRAFT"
+	InvoiceStateEXCEPTION     InvoiceState = "EXCEPTION"
+	InvoiceStateMATCHED       InvoiceState = "MATCHED"
+	InvoiceStateMATCHPENDING  InvoiceState = "MATCH_PENDING"
+	InvoiceStatePAID          InvoiceState = "PAID"
+	InvoiceStatePARTIALLYPAID InvoiceState = "PARTIALLY_PAID"
+	InvoiceStateREVERSED      InvoiceState = "REVERSED"
+	InvoiceStateVOIDED        InvoiceState = "VOIDED"
+)
+
+// Valid indicates whether the value is a known member of the InvoiceState enum.
+func (e InvoiceState) Valid() bool {
+	switch e {
+	case InvoiceStateAUTHORIZED:
+		return true
+	case InvoiceStateDRAFT:
+		return true
+	case InvoiceStateEXCEPTION:
+		return true
+	case InvoiceStateMATCHED:
+		return true
+	case InvoiceStateMATCHPENDING:
+		return true
+	case InvoiceStatePAID:
+		return true
+	case InvoiceStatePARTIALLYPAID:
+		return true
+	case InvoiceStateREVERSED:
+		return true
+	case InvoiceStateVOIDED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MemberStatus.
 const (
 	MemberStatusACTIVE  MemberStatus = "ACTIVE"
@@ -156,6 +216,51 @@ func (e MemberStatus) Valid() bool {
 	case MemberStatusACTIVE:
 		return true
 	case MemberStatusREVOKED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MismatchCode.
+const (
+	PriceMismatch          MismatchCode = "price_mismatch"
+	QuantityExceedsReceipt MismatchCode = "quantity_exceeds_receipt"
+	TaxMismatch            MismatchCode = "tax_mismatch"
+	TotalMismatch          MismatchCode = "total_mismatch"
+	UnitMismatch           MismatchCode = "unit_mismatch"
+)
+
+// Valid indicates whether the value is a known member of the MismatchCode enum.
+func (e MismatchCode) Valid() bool {
+	switch e {
+	case PriceMismatch:
+		return true
+	case QuantityExceedsReceipt:
+		return true
+	case TaxMismatch:
+		return true
+	case TotalMismatch:
+		return true
+	case UnitMismatch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaymentState.
+const (
+	PaymentStateRECORDED PaymentState = "RECORDED"
+	PaymentStateREVERSED PaymentState = "REVERSED"
+)
+
+// Valid indicates whether the value is a known member of the PaymentState enum.
+func (e PaymentState) Valid() bool {
+	switch e {
+	case PaymentStateRECORDED:
+		return true
+	case PaymentStateREVERSED:
 		return true
 	default:
 		return false
@@ -273,6 +378,27 @@ func (e QuotationState) Valid() bool {
 	case QuotationStateRECORDED:
 		return true
 	case QuotationStateSELECTED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReceiptState.
+const (
+	ReceiptStateDRAFT    ReceiptState = "DRAFT"
+	ReceiptStatePOSTED   ReceiptState = "POSTED"
+	ReceiptStateREVERSED ReceiptState = "REVERSED"
+)
+
+// Valid indicates whether the value is a known member of the ReceiptState enum.
+func (e ReceiptState) Valid() bool {
+	switch e {
+	case ReceiptStateDRAFT:
+		return true
+	case ReceiptStatePOSTED:
+		return true
+	case ReceiptStateREVERSED:
 		return true
 	default:
 		return false
@@ -603,6 +729,247 @@ type InvitationResponse struct {
 	Data Invitation `json:"data"`
 }
 
+// Invoice defines model for Invoice.
+type Invoice struct {
+	AuthorizedAt *time.Time          `json:"authorized_at,omitempty"`
+	AuthorizedBy *UserRef            `json:"authorized_by,omitempty"`
+	CreatedAt    time.Time           `json:"created_at"`
+	Currency     Currency            `json:"currency"`
+	DueDate      *openapi_types.Date `json:"due_date,omitempty"`
+	EnteredBy    UserRef             `json:"entered_by"`
+
+	// GrossMinor Fils
+	//
+	// Example: 5000
+	GrossMinor  Money              `json:"gross_minor"`
+	Id          openapi_types.UUID `json:"id"`
+	InvoiceDate openapi_types.Date `json:"invoice_date"`
+	Lines       []InvoiceLine      `json:"lines"`
+	Match       *InvoiceMatch      `json:"match,omitempty"`
+
+	// NetMinor Fils
+	//
+	// Example: 5000
+	NetMinor Money `json:"net_minor"`
+
+	// PaidMinor Fils
+	//
+	// Example: 5000
+	PaidMinor Money `json:"paid_minor"`
+
+	// PossibleDuplicate Another invoice of this supplier has nearly the same number, or the same date and total. A warning only
+	PossibleDuplicate   bool               `json:"possible_duplicate"`
+	ProjectId           openapi_types.UUID `json:"project_id"`
+	PurchaseOrderId     openapi_types.UUID `json:"purchase_order_id"`
+	PurchaseOrderNumber string             `json:"purchase_order_number"`
+
+	// Reversal Who voided or reversed it and why
+	Reversal *Reversal `json:"reversal,omitempty"`
+
+	// State MATCH_PENDING means that the earlier match is out of date: the invoice, a receipt or another invoice of the order changed
+	State InvoiceState `json:"state"`
+
+	// StatedGrossMinor Fils
+	//
+	// Example: 5000
+	StatedGrossMinor Money `json:"stated_gross_minor"`
+
+	// StatedNetMinor Fils
+	//
+	// Example: 5000
+	StatedNetMinor Money `json:"stated_net_minor"`
+
+	// StatedTaxMinor Fils
+	//
+	// Example: 5000
+	StatedTaxMinor Money       `json:"stated_tax_minor"`
+	Supplier       SupplierRef `json:"supplier"`
+	SupplierNumber string      `json:"supplier_number"`
+
+	// TaxMinor Fils
+	//
+	// Example: 5000
+	TaxMinor Money `json:"tax_minor"`
+	Version  int   `json:"version"`
+}
+
+// InvoiceInput defines model for InvoiceInput.
+type InvoiceInput struct {
+	DueDate         *openapi_types.Date `json:"due_date,omitempty"`
+	InvoiceDate     openapi_types.Date  `json:"invoice_date"`
+	Lines           []InvoiceLineInput  `json:"lines"`
+	PurchaseOrderId openapi_types.UUID  `json:"purchase_order_id"`
+
+	// StatedGrossMinor Total as printed on the invoice
+	StatedGrossMinor int64 `json:"stated_gross_minor"`
+
+	// StatedNetMinor Net as printed on the invoice
+	StatedNetMinor int64 `json:"stated_net_minor"`
+
+	// StatedTaxMinor Tax as printed on the invoice
+	StatedTaxMinor int64 `json:"stated_tax_minor"`
+
+	// SupplierNumber Invoice number of the supplier
+	SupplierNumber string `json:"supplier_number"`
+}
+
+// InvoiceLine defines model for InvoiceLine.
+type InvoiceLine struct {
+	// AcceptedQuantity Example: 100.000
+	AcceptedQuantity Quantity `json:"accepted_quantity"`
+
+	// Description From the order
+	Description string `json:"description"`
+
+	// GrossMinor Fils
+	//
+	// Example: 5000
+	GrossMinor Money              `json:"gross_minor"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// InvoicedQuantity Quantity of the order line on authorized invoices, including this one once it is authorized
+	//
+	// Example: 100.000
+	InvoicedQuantity string `json:"invoiced_quantity"`
+
+	// NetMinor Fils
+	//
+	// Example: 5000
+	NetMinor Money `json:"net_minor"`
+
+	// OrderedQuantity Example: 100.000
+	OrderedQuantity     Quantity           `json:"ordered_quantity"`
+	Position            int                `json:"position"`
+	PurchaseOrderLineId openapi_types.UUID `json:"purchase_order_line_id"`
+
+	// Quantity Example: 100.000
+	Quantity Quantity `json:"quantity"`
+
+	// TaxMinor Fils
+	//
+	// Example: 5000
+	TaxMinor   Money  `json:"tax_minor"`
+	TaxRateBps int    `json:"tax_rate_bps"`
+	Unit       string `json:"unit"`
+
+	// UnitPriceMinor Fils
+	//
+	// Example: 5000
+	UnitPriceMinor Money `json:"unit_price_minor"`
+}
+
+// InvoiceLineInput defines model for InvoiceLineInput.
+type InvoiceLineInput struct {
+	PurchaseOrderLineId openapi_types.UUID `json:"purchase_order_line_id"`
+
+	// Quantity Example: 100.000
+	Quantity       Quantity `json:"quantity"`
+	TaxRateBps     int      `json:"tax_rate_bps"`
+	Unit           string   `json:"unit"`
+	UnitPriceMinor int64    `json:"unit_price_minor"`
+}
+
+// InvoiceListResponse defines model for InvoiceListResponse.
+type InvoiceListResponse struct {
+	Data []InvoiceSummary `json:"data"`
+	Meta PageMeta         `json:"meta"`
+}
+
+// InvoiceMatch defines model for InvoiceMatch.
+type InvoiceMatch struct {
+	Mismatches []InvoiceMismatch  `json:"mismatches"`
+	Result     InvoiceMatchResult `json:"result"`
+	RunAt      time.Time          `json:"run_at"`
+	RunBy      UserRef            `json:"run_by"`
+}
+
+// InvoiceMatchResult defines model for InvoiceMatch.Result.
+type InvoiceMatchResult string
+
+// InvoiceMismatch defines model for InvoiceMismatch.
+type InvoiceMismatch struct {
+	Actual string       `json:"actual"`
+	Code   MismatchCode `json:"code"`
+
+	// ExcessNetMinor Fils
+	//
+	// Example: 5000
+	ExcessNetMinor *Money `json:"excess_net_minor,omitempty"`
+
+	// ExcessQuantity Example: 100.000
+	ExcessQuantity *Quantity `json:"excess_quantity,omitempty"`
+
+	// Expected From the order and receipts: a quantity, unit, fils or basis points
+	Expected string `json:"expected"`
+
+	// Field The input it concerns
+	//
+	// Example: lines.0.quantity
+	Field               string              `json:"field"`
+	PurchaseOrderLineId *openapi_types.UUID `json:"purchase_order_line_id,omitempty"`
+}
+
+// InvoicePatch defines model for InvoicePatch.
+type InvoicePatch struct {
+	// DueDate Send null to remove it
+	DueDate     nullable.Nullable[openapi_types.Date] `json:"due_date"`
+	InvoiceDate *openapi_types.Date                   `json:"invoice_date,omitempty"`
+	Lines       *[]InvoiceLineInput                   `json:"lines,omitempty"`
+
+	// StatedGrossMinor Total as printed on the invoice
+	StatedGrossMinor *int64 `json:"stated_gross_minor,omitempty"`
+
+	// StatedNetMinor Net as printed on the invoice
+	StatedNetMinor *int64 `json:"stated_net_minor,omitempty"`
+
+	// StatedTaxMinor Tax as printed on the invoice
+	StatedTaxMinor *int64 `json:"stated_tax_minor,omitempty"`
+
+	// SupplierNumber Invoice number of the supplier
+	SupplierNumber *string `json:"supplier_number,omitempty"`
+	Version        int     `json:"version"`
+}
+
+// InvoiceResponse defines model for InvoiceResponse.
+type InvoiceResponse struct {
+	Data Invoice `json:"data"`
+}
+
+// InvoiceState MATCH_PENDING means that the earlier match is out of date: the invoice, a receipt or another invoice of the order changed
+type InvoiceState string
+
+// InvoiceSummary defines model for InvoiceSummary.
+type InvoiceSummary struct {
+	CreatedAt time.Time           `json:"created_at"`
+	Currency  Currency            `json:"currency"`
+	DueDate   *openapi_types.Date `json:"due_date,omitempty"`
+	EnteredBy UserRef             `json:"entered_by"`
+
+	// GrossMinor Fils
+	//
+	// Example: 5000
+	GrossMinor  Money              `json:"gross_minor"`
+	Id          openapi_types.UUID `json:"id"`
+	InvoiceDate openapi_types.Date `json:"invoice_date"`
+
+	// PaidMinor Fils
+	//
+	// Example: 5000
+	PaidMinor Money `json:"paid_minor"`
+
+	// PossibleDuplicate Another invoice of this supplier has nearly the same number, or the same date and total. A warning only
+	PossibleDuplicate   bool               `json:"possible_duplicate"`
+	ProjectId           openapi_types.UUID `json:"project_id"`
+	PurchaseOrderId     openapi_types.UUID `json:"purchase_order_id"`
+	PurchaseOrderNumber string             `json:"purchase_order_number"`
+
+	// State MATCH_PENDING means that the earlier match is out of date: the invoice, a receipt or another invoice of the order changed
+	State          InvoiceState `json:"state"`
+	Supplier       SupplierRef  `json:"supplier"`
+	SupplierNumber string       `json:"supplier_number"`
+	Version        int          `json:"version"`
+}
+
 // Me defines model for Me.
 type Me struct {
 	DisplayName   string             `json:"display_name"`
@@ -643,6 +1010,9 @@ type MemberResponse struct {
 type MemberRolesUpdate struct {
 	Roles []RoleKey `json:"roles"`
 }
+
+// MismatchCode defines model for MismatchCode.
+type MismatchCode string
 
 // Money Fils
 //
@@ -703,6 +1073,48 @@ type OrganizationResponse struct {
 type PageMeta struct {
 	NextCursor *string `json:"next_cursor"`
 }
+
+// Payment defines model for Payment.
+type Payment struct {
+	// AmountMinor Fils
+	//
+	// Example: 5000
+	AmountMinor Money              `json:"amount_minor"`
+	CreatedAt   time.Time          `json:"created_at"`
+	Currency    Currency           `json:"currency"`
+	Id          openapi_types.UUID `json:"id"`
+	InvoiceId   openapi_types.UUID `json:"invoice_id"`
+	PaidOn      openapi_types.Date `json:"paid_on"`
+	RecordedBy  UserRef            `json:"recorded_by"`
+	Reference   string             `json:"reference"`
+	Reversal    *Reversal          `json:"reversal,omitempty"`
+	State       PaymentState       `json:"state"`
+}
+
+// PaymentInput defines model for PaymentInput.
+type PaymentInput struct {
+	AmountMinor int64 `json:"amount_minor"`
+
+	// PaidOn Not in the future
+	PaidOn openapi_types.Date `json:"paid_on"`
+
+	// Reference Bank reference
+	Reference string `json:"reference"`
+}
+
+// PaymentListResponse defines model for PaymentListResponse.
+type PaymentListResponse struct {
+	Data []Payment `json:"data"`
+	Meta PageMeta  `json:"meta"`
+}
+
+// PaymentResponse defines model for PaymentResponse.
+type PaymentResponse struct {
+	Data Payment `json:"data"`
+}
+
+// PaymentState defines model for PaymentState.
+type PaymentState string
 
 // Permission defines model for Permission.
 type Permission struct {
@@ -883,8 +1295,8 @@ type PurchaseOrder struct {
 	IssuedBy   *UserRef           `json:"issued_by,omitempty"`
 
 	// IssuedDetails Buyer and supplier as they were when the order was issued. Print the order from these.
-	IssuedDetails *PrintedDetails `json:"issued_details,omitempty"`
-	Lines         []PriceLine     `json:"lines"`
+	IssuedDetails *PrintedDetails     `json:"issued_details,omitempty"`
+	Lines         []PurchaseOrderLine `json:"lines"`
 
 	// NetMinor Fils
 	//
@@ -916,6 +1328,50 @@ type PurchaseOrderCreate struct {
 	DeliveryDate    *openapi_types.Date `json:"delivery_date,omitempty"`
 	Notes           *string             `json:"notes,omitempty"`
 	QuotationId     openapi_types.UUID  `json:"quotation_id"`
+}
+
+// PurchaseOrderLine defines model for PurchaseOrderLine.
+type PurchaseOrderLine struct {
+	// AcceptedQuantity Example: 100.000
+	AcceptedQuantity Quantity `json:"accepted_quantity"`
+	Description      string   `json:"description"`
+
+	// GrossMinor Fils
+	//
+	// Example: 5000
+	GrossMinor Money              `json:"gross_minor"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// InvoicedQuantity Example: 100.000
+	InvoicedQuantity Quantity `json:"invoiced_quantity"`
+
+	// Kind CHARGE is an extra such as delivery: one lot, without a requisition line
+	Kind PriceLineKind `json:"kind"`
+
+	// NetMinor Fils
+	//
+	// Example: 5000
+	NetMinor Money `json:"net_minor"`
+	Position int   `json:"position"`
+
+	// Quantity Example: 100.000
+	Quantity          Quantity            `json:"quantity"`
+	RequisitionLineId *openapi_types.UUID `json:"requisition_line_id,omitempty"`
+
+	// ShortClosedQuantity Example: 100.000
+	ShortClosedQuantity Quantity `json:"short_closed_quantity"`
+
+	// TaxMinor Fils
+	//
+	// Example: 5000
+	TaxMinor   Money  `json:"tax_minor"`
+	TaxRateBps int    `json:"tax_rate_bps"`
+	Unit       string `json:"unit"`
+
+	// UnitPriceMinor Fils
+	//
+	// Example: 5000
+	UnitPriceMinor Money `json:"unit_price_minor"`
 }
 
 // PurchaseOrderListResponse defines model for PurchaseOrderListResponse.
@@ -1081,6 +1537,89 @@ type ReasonRequired struct {
 	Reason string `json:"reason"`
 }
 
+// Receipt defines model for Receipt.
+type Receipt struct {
+	CreatedAt    time.Time          `json:"created_at"`
+	DeliveryNote string             `json:"delivery_note"`
+	Id           openapi_types.UUID `json:"id"`
+	Lines        []ReceiptLine      `json:"lines"`
+
+	// Number Present once posted
+	//
+	// Example: GR-2027-000042
+	Number          *string            `json:"number,omitempty"`
+	PostedAt        *time.Time         `json:"posted_at,omitempty"`
+	PurchaseOrderId openapi_types.UUID `json:"purchase_order_id"`
+	ReceivedBy      UserRef            `json:"received_by"`
+	ReceivedOn      openapi_types.Date `json:"received_on"`
+	Remarks         string             `json:"remarks"`
+	Reversal        *Reversal          `json:"reversal,omitempty"`
+	State           ReceiptState       `json:"state"`
+	Version         int                `json:"version"`
+}
+
+// ReceiptInput defines model for ReceiptInput.
+type ReceiptInput struct {
+	// DeliveryNote Number of the delivery note
+	DeliveryNote *string            `json:"delivery_note,omitempty"`
+	Lines        []ReceiptLineInput `json:"lines"`
+
+	// ReceivedOn Not in the future
+	ReceivedOn openapi_types.Date `json:"received_on"`
+	Remarks    *string            `json:"remarks,omitempty"`
+}
+
+// ReceiptLine defines model for ReceiptLine.
+type ReceiptLine struct {
+	// AcceptedQuantity Example: 100.000
+	AcceptedQuantity    Quantity           `json:"accepted_quantity"`
+	Description         string             `json:"description"`
+	Id                  openapi_types.UUID `json:"id"`
+	Position            int                `json:"position"`
+	PurchaseOrderLineId openapi_types.UUID `json:"purchase_order_line_id"`
+
+	// RejectedQuantity Example: 100.000
+	RejectedQuantity Quantity `json:"rejected_quantity"`
+	RejectionReason  string   `json:"rejection_reason"`
+	Unit             string   `json:"unit"`
+}
+
+// ReceiptLineInput defines model for ReceiptLineInput.
+type ReceiptLineInput struct {
+	// AcceptedQuantity Example: 100.000
+	AcceptedQuantity    Quantity           `json:"accepted_quantity"`
+	PurchaseOrderLineId openapi_types.UUID `json:"purchase_order_line_id"`
+
+	// RejectedQuantity Example: 100.000
+	RejectedQuantity *Quantity `json:"rejected_quantity,omitempty"`
+
+	// RejectionReason Required when something is rejected
+	RejectionReason *string `json:"rejection_reason,omitempty"`
+}
+
+// ReceiptListResponse defines model for ReceiptListResponse.
+type ReceiptListResponse struct {
+	Data []Receipt `json:"data"`
+	Meta PageMeta  `json:"meta"`
+}
+
+// ReceiptPatch defines model for ReceiptPatch.
+type ReceiptPatch struct {
+	DeliveryNote *string             `json:"delivery_note,omitempty"`
+	Lines        *[]ReceiptLineInput `json:"lines,omitempty"`
+	ReceivedOn   *openapi_types.Date `json:"received_on,omitempty"`
+	Remarks      *string             `json:"remarks,omitempty"`
+	Version      int                 `json:"version"`
+}
+
+// ReceiptResponse defines model for ReceiptResponse.
+type ReceiptResponse struct {
+	Data Receipt `json:"data"`
+}
+
+// ReceiptState defines model for ReceiptState.
+type ReceiptState string
+
 // Requisition defines model for Requisition.
 type Requisition struct {
 	Approvals      []ApprovalTask     `json:"approvals"`
@@ -1237,6 +1776,13 @@ type RequisitionSummary struct {
 	State        RequisitionState    `json:"state"`
 	SubmittedAt  *time.Time          `json:"submitted_at,omitempty"`
 	Version      int                 `json:"version"`
+}
+
+// Reversal defines model for Reversal.
+type Reversal struct {
+	Reason     string    `json:"reason"`
+	ReversedAt time.Time `json:"reversed_at"`
+	ReversedBy UserRef   `json:"reversed_by"`
 }
 
 // Role defines model for Role.
@@ -1523,6 +2069,69 @@ type RevokeInvitationParams struct {
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
 
+// ListInvoicesParams defines parameters for ListInvoices.
+type ListInvoicesParams struct {
+	State           *InvoiceState       `form:"state,omitempty" json:"state,omitempty"`
+	SupplierId      *openapi_types.UUID `form:"supplier_id,omitempty" json:"supplier_id,omitempty"`
+	PurchaseOrderId *openapi_types.UUID `form:"purchase_order_id,omitempty" json:"purchase_order_id,omitempty"`
+	ProjectId       *openapi_types.UUID `form:"project_id,omitempty" json:"project_id,omitempty"`
+	Cursor          *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit           *Limit              `form:"limit,omitempty" json:"limit,omitempty"`
+	XOrganizationId OrganizationId      `json:"X-Organization-Id"`
+}
+
+// CreateInvoiceParams defines parameters for CreateInvoice.
+type CreateInvoiceParams struct {
+	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// GetInvoiceParams defines parameters for GetInvoice.
+type GetInvoiceParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// UpdateInvoiceParams defines parameters for UpdateInvoice.
+type UpdateInvoiceParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// AuthorizeInvoiceParams defines parameters for AuthorizeInvoice.
+type AuthorizeInvoiceParams struct {
+	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// MatchInvoiceParams defines parameters for MatchInvoice.
+type MatchInvoiceParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// ListPaymentsParams defines parameters for ListPayments.
+type ListPaymentsParams struct {
+	Cursor          *Cursor        `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit           *Limit         `form:"limit,omitempty" json:"limit,omitempty"`
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// RecordPaymentParams defines parameters for RecordPayment.
+type RecordPaymentParams struct {
+	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// ReverseInvoiceParams defines parameters for ReverseInvoice.
+type ReverseInvoiceParams struct {
+	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// VoidInvoiceParams defines parameters for VoidInvoice.
+type VoidInvoiceParams struct {
+	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
 // ListMembersParams defines parameters for ListMembers.
 type ListMembersParams struct {
 	Cursor          *Cursor        `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -1547,6 +2156,12 @@ type GetOrganizationParams struct {
 
 // UpdateOrganizationParams defines parameters for UpdateOrganization.
 type UpdateOrganizationParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// ReversePaymentParams defines parameters for ReversePayment.
+type ReversePaymentParams struct {
+	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
 
@@ -1615,8 +2230,32 @@ type CancelPurchaseOrderParams struct {
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
 
+// ClosePurchaseOrderParams defines parameters for ClosePurchaseOrder.
+type ClosePurchaseOrderParams struct {
+	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
 // IssuePurchaseOrderParams defines parameters for IssuePurchaseOrder.
 type IssuePurchaseOrderParams struct {
+	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// ListReceiptsParams defines parameters for ListReceipts.
+type ListReceiptsParams struct {
+	Cursor          *Cursor        `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit           *Limit         `form:"limit,omitempty" json:"limit,omitempty"`
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// CreateReceiptParams defines parameters for CreateReceipt.
+type CreateReceiptParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// ShortClosePurchaseOrderParams defines parameters for ShortClosePurchaseOrder.
+type ShortClosePurchaseOrderParams struct {
 	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
@@ -1644,6 +2283,28 @@ type RecordQuotationParams struct {
 
 // SelectQuotationParams defines parameters for SelectQuotation.
 type SelectQuotationParams struct {
+	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// GetReceiptParams defines parameters for GetReceipt.
+type GetReceiptParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// UpdateReceiptParams defines parameters for UpdateReceipt.
+type UpdateReceiptParams struct {
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// PostReceiptParams defines parameters for PostReceipt.
+type PostReceiptParams struct {
+	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
+	XOrganizationId OrganizationId `json:"X-Organization-Id"`
+}
+
+// ReverseReceiptParams defines parameters for ReverseReceipt.
+type ReverseReceiptParams struct {
 	IdempotencyKey  IdempotencyKey `json:"Idempotency-Key"`
 	XOrganizationId OrganizationId `json:"X-Organization-Id"`
 }
@@ -1780,6 +2441,21 @@ type CreateInvitationJSONRequestBody = InvitationCreate
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = InvitationAccept
 
+// CreateInvoiceJSONRequestBody defines body for CreateInvoice for application/json ContentType.
+type CreateInvoiceJSONRequestBody = InvoiceInput
+
+// UpdateInvoiceJSONRequestBody defines body for UpdateInvoice for application/json ContentType.
+type UpdateInvoiceJSONRequestBody = InvoicePatch
+
+// RecordPaymentJSONRequestBody defines body for RecordPayment for application/json ContentType.
+type RecordPaymentJSONRequestBody = PaymentInput
+
+// ReverseInvoiceJSONRequestBody defines body for ReverseInvoice for application/json ContentType.
+type ReverseInvoiceJSONRequestBody = ReasonRequired
+
+// VoidInvoiceJSONRequestBody defines body for VoidInvoice for application/json ContentType.
+type VoidInvoiceJSONRequestBody = ReasonRequired
+
 // SetMemberRolesJSONRequestBody defines body for SetMemberRoles for application/json ContentType.
 type SetMemberRolesJSONRequestBody = MemberRolesUpdate
 
@@ -1788,6 +2464,9 @@ type UpdateOrganizationJSONRequestBody = OrganizationPatch
 
 // CreateOrganizationJSONRequestBody defines body for CreateOrganization for application/json ContentType.
 type CreateOrganizationJSONRequestBody = OrganizationCreate
+
+// ReversePaymentJSONRequestBody defines body for ReversePayment for application/json ContentType.
+type ReversePaymentJSONRequestBody = ReasonRequired
 
 // CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
 type CreateProjectJSONRequestBody = ProjectCreate
@@ -1807,6 +2486,12 @@ type UpdatePurchaseOrderJSONRequestBody = PurchaseOrderPatch
 // CancelPurchaseOrderJSONRequestBody defines body for CancelPurchaseOrder for application/json ContentType.
 type CancelPurchaseOrderJSONRequestBody = ReasonRequired
 
+// CreateReceiptJSONRequestBody defines body for CreateReceipt for application/json ContentType.
+type CreateReceiptJSONRequestBody = ReceiptInput
+
+// ShortClosePurchaseOrderJSONRequestBody defines body for ShortClosePurchaseOrder for application/json ContentType.
+type ShortClosePurchaseOrderJSONRequestBody = ReasonRequired
+
 // SubmitPurchaseOrderJSONRequestBody defines body for SubmitPurchaseOrder for application/json ContentType.
 type SubmitPurchaseOrderJSONRequestBody = VersionRequired
 
@@ -1818,6 +2503,15 @@ type RecordQuotationJSONRequestBody = VersionRequired
 
 // SelectQuotationJSONRequestBody defines body for SelectQuotation for application/json ContentType.
 type SelectQuotationJSONRequestBody = ReasonRequired
+
+// UpdateReceiptJSONRequestBody defines body for UpdateReceipt for application/json ContentType.
+type UpdateReceiptJSONRequestBody = ReceiptPatch
+
+// PostReceiptJSONRequestBody defines body for PostReceipt for application/json ContentType.
+type PostReceiptJSONRequestBody = VersionRequired
+
+// ReverseReceiptJSONRequestBody defines body for ReverseReceipt for application/json ContentType.
+type ReverseReceiptJSONRequestBody = ReasonRequired
 
 // CreateRequisitionJSONRequestBody defines body for CreateRequisition for application/json ContentType.
 type CreateRequisitionJSONRequestBody = RequisitionInput
@@ -1908,6 +2602,36 @@ type ServerInterface interface {
 	// RevokeInvitation Withdraw an invitation
 	// (POST /invitations/{id}/revoke)
 	RevokeInvitation(w http.ResponseWriter, r *http.Request, id Id, params RevokeInvitationParams)
+	// ListInvoices List invoices
+	// (GET /invoices)
+	ListInvoices(w http.ResponseWriter, r *http.Request, params ListInvoicesParams)
+	// CreateInvoice Enter a supplier invoice
+	// (POST /invoices)
+	CreateInvoice(w http.ResponseWriter, r *http.Request, params CreateInvoiceParams)
+	// GetInvoice Get an invoice with its lines and latest match
+	// (GET /invoices/{id})
+	GetInvoice(w http.ResponseWriter, r *http.Request, id Id, params GetInvoiceParams)
+	// UpdateInvoice Correct an invoice
+	// (PATCH /invoices/{id})
+	UpdateInvoice(w http.ResponseWriter, r *http.Request, id Id, params UpdateInvoiceParams)
+	// AuthorizeInvoice Authorize an invoice for payment
+	// (POST /invoices/{id}/authorize)
+	AuthorizeInvoice(w http.ResponseWriter, r *http.Request, id Id, params AuthorizeInvoiceParams)
+	// MatchInvoice Compare an invoice with its order and receipts
+	// (POST /invoices/{id}/match)
+	MatchInvoice(w http.ResponseWriter, r *http.Request, id Id, params MatchInvoiceParams)
+	// ListPayments List the payments of an invoice
+	// (GET /invoices/{id}/payments)
+	ListPayments(w http.ResponseWriter, r *http.Request, id Id, params ListPaymentsParams)
+	// RecordPayment Record a payment made at the bank
+	// (POST /invoices/{id}/payments)
+	RecordPayment(w http.ResponseWriter, r *http.Request, id Id, params RecordPaymentParams)
+	// ReverseInvoice Undo an authorized invoice
+	// (POST /invoices/{id}/reverse)
+	ReverseInvoice(w http.ResponseWriter, r *http.Request, id Id, params ReverseInvoiceParams)
+	// VoidInvoice Discard an invoice before authorization
+	// (POST /invoices/{id}/void)
+	VoidInvoice(w http.ResponseWriter, r *http.Request, id Id, params VoidInvoiceParams)
 	// GetMe Current user and their active organizations
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -1929,6 +2653,9 @@ type ServerInterface interface {
 	// CreateOrganization Create an organization with the caller as its first tenant admin
 	// (POST /organizations)
 	CreateOrganization(w http.ResponseWriter, r *http.Request)
+	// ReversePayment Undo a payment record
+	// (POST /payments/{id}/reverse)
+	ReversePayment(w http.ResponseWriter, r *http.Request, id Id, params ReversePaymentParams)
 	// ListPermissions What the caller may do in this organization
 	// (GET /permissions)
 	ListPermissions(w http.ResponseWriter, r *http.Request, params ListPermissionsParams)
@@ -1962,9 +2689,21 @@ type ServerInterface interface {
 	// CancelPurchaseOrder Cancel an order
 	// (POST /purchase-orders/{id}/cancel)
 	CancelPurchaseOrder(w http.ResponseWriter, r *http.Request, id Id, params CancelPurchaseOrderParams)
+	// ClosePurchaseOrder Close a finished order
+	// (POST /purchase-orders/{id}/close)
+	ClosePurchaseOrder(w http.ResponseWriter, r *http.Request, id Id, params ClosePurchaseOrderParams)
 	// IssuePurchaseOrder Issue an approved order
 	// (POST /purchase-orders/{id}/issue)
 	IssuePurchaseOrder(w http.ResponseWriter, r *http.Request, id Id, params IssuePurchaseOrderParams)
+	// ListReceipts List the receipts of an order
+	// (GET /purchase-orders/{id}/receipts)
+	ListReceipts(w http.ResponseWriter, r *http.Request, id Id, params ListReceiptsParams)
+	// CreateReceipt Save a draft receipt
+	// (POST /purchase-orders/{id}/receipts)
+	CreateReceipt(w http.ResponseWriter, r *http.Request, id Id, params CreateReceiptParams)
+	// ShortClosePurchaseOrder End the delivery of everything outstanding
+	// (POST /purchase-orders/{id}/short-close)
+	ShortClosePurchaseOrder(w http.ResponseWriter, r *http.Request, id Id, params ShortClosePurchaseOrderParams)
 	// SubmitPurchaseOrder Start the approval of an order
 	// (POST /purchase-orders/{id}/submit-for-approval)
 	SubmitPurchaseOrder(w http.ResponseWriter, r *http.Request, id Id, params SubmitPurchaseOrderParams)
@@ -1980,6 +2719,18 @@ type ServerInterface interface {
 	// SelectQuotation Choose the quotation to order
 	// (POST /quotations/{id}/select)
 	SelectQuotation(w http.ResponseWriter, r *http.Request, id Id, params SelectQuotationParams)
+	// GetReceipt Get a receipt
+	// (GET /receipts/{id})
+	GetReceipt(w http.ResponseWriter, r *http.Request, id Id, params GetReceiptParams)
+	// UpdateReceipt Edit a draft receipt
+	// (PATCH /receipts/{id})
+	UpdateReceipt(w http.ResponseWriter, r *http.Request, id Id, params UpdateReceiptParams)
+	// PostReceipt Post a receipt
+	// (POST /receipts/{id}/post)
+	PostReceipt(w http.ResponseWriter, r *http.Request, id Id, params PostReceiptParams)
+	// ReverseReceipt Undo a posted receipt
+	// (POST /receipts/{id}/reverse)
+	ReverseReceipt(w http.ResponseWriter, r *http.Request, id Id, params ReverseReceiptParams)
 	// ListRequisitions List visible requisitions
 	// (GET /requisitions)
 	ListRequisitions(w http.ResponseWriter, r *http.Request, params ListRequisitionsParams)
@@ -2153,6 +2904,66 @@ func (_ Unimplemented) RevokeInvitation(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListInvoices List invoices
+// (GET /invoices)
+func (_ Unimplemented) ListInvoices(w http.ResponseWriter, r *http.Request, params ListInvoicesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateInvoice Enter a supplier invoice
+// (POST /invoices)
+func (_ Unimplemented) CreateInvoice(w http.ResponseWriter, r *http.Request, params CreateInvoiceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetInvoice Get an invoice with its lines and latest match
+// (GET /invoices/{id})
+func (_ Unimplemented) GetInvoice(w http.ResponseWriter, r *http.Request, id Id, params GetInvoiceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateInvoice Correct an invoice
+// (PATCH /invoices/{id})
+func (_ Unimplemented) UpdateInvoice(w http.ResponseWriter, r *http.Request, id Id, params UpdateInvoiceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AuthorizeInvoice Authorize an invoice for payment
+// (POST /invoices/{id}/authorize)
+func (_ Unimplemented) AuthorizeInvoice(w http.ResponseWriter, r *http.Request, id Id, params AuthorizeInvoiceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MatchInvoice Compare an invoice with its order and receipts
+// (POST /invoices/{id}/match)
+func (_ Unimplemented) MatchInvoice(w http.ResponseWriter, r *http.Request, id Id, params MatchInvoiceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPayments List the payments of an invoice
+// (GET /invoices/{id}/payments)
+func (_ Unimplemented) ListPayments(w http.ResponseWriter, r *http.Request, id Id, params ListPaymentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordPayment Record a payment made at the bank
+// (POST /invoices/{id}/payments)
+func (_ Unimplemented) RecordPayment(w http.ResponseWriter, r *http.Request, id Id, params RecordPaymentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReverseInvoice Undo an authorized invoice
+// (POST /invoices/{id}/reverse)
+func (_ Unimplemented) ReverseInvoice(w http.ResponseWriter, r *http.Request, id Id, params ReverseInvoiceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VoidInvoice Discard an invoice before authorization
+// (POST /invoices/{id}/void)
+func (_ Unimplemented) VoidInvoice(w http.ResponseWriter, r *http.Request, id Id, params VoidInvoiceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetMe Current user and their active organizations
 // (GET /me)
 func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
@@ -2192,6 +3003,12 @@ func (_ Unimplemented) UpdateOrganization(w http.ResponseWriter, r *http.Request
 // CreateOrganization Create an organization with the caller as its first tenant admin
 // (POST /organizations)
 func (_ Unimplemented) CreateOrganization(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReversePayment Undo a payment record
+// (POST /payments/{id}/reverse)
+func (_ Unimplemented) ReversePayment(w http.ResponseWriter, r *http.Request, id Id, params ReversePaymentParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2261,9 +3078,33 @@ func (_ Unimplemented) CancelPurchaseOrder(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ClosePurchaseOrder Close a finished order
+// (POST /purchase-orders/{id}/close)
+func (_ Unimplemented) ClosePurchaseOrder(w http.ResponseWriter, r *http.Request, id Id, params ClosePurchaseOrderParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // IssuePurchaseOrder Issue an approved order
 // (POST /purchase-orders/{id}/issue)
 func (_ Unimplemented) IssuePurchaseOrder(w http.ResponseWriter, r *http.Request, id Id, params IssuePurchaseOrderParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListReceipts List the receipts of an order
+// (GET /purchase-orders/{id}/receipts)
+func (_ Unimplemented) ListReceipts(w http.ResponseWriter, r *http.Request, id Id, params ListReceiptsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateReceipt Save a draft receipt
+// (POST /purchase-orders/{id}/receipts)
+func (_ Unimplemented) CreateReceipt(w http.ResponseWriter, r *http.Request, id Id, params CreateReceiptParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ShortClosePurchaseOrder End the delivery of everything outstanding
+// (POST /purchase-orders/{id}/short-close)
+func (_ Unimplemented) ShortClosePurchaseOrder(w http.ResponseWriter, r *http.Request, id Id, params ShortClosePurchaseOrderParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2294,6 +3135,30 @@ func (_ Unimplemented) RecordQuotation(w http.ResponseWriter, r *http.Request, i
 // SelectQuotation Choose the quotation to order
 // (POST /quotations/{id}/select)
 func (_ Unimplemented) SelectQuotation(w http.ResponseWriter, r *http.Request, id Id, params SelectQuotationParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetReceipt Get a receipt
+// (GET /receipts/{id})
+func (_ Unimplemented) GetReceipt(w http.ResponseWriter, r *http.Request, id Id, params GetReceiptParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateReceipt Edit a draft receipt
+// (PATCH /receipts/{id})
+func (_ Unimplemented) UpdateReceipt(w http.ResponseWriter, r *http.Request, id Id, params UpdateReceiptParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostReceipt Post a receipt
+// (POST /receipts/{id}/post)
+func (_ Unimplemented) PostReceipt(w http.ResponseWriter, r *http.Request, id Id, params PostReceiptParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReverseReceipt Undo a posted receipt
+// (POST /receipts/{id}/reverse)
+func (_ Unimplemented) ReverseReceipt(w http.ResponseWriter, r *http.Request, id Id, params ReverseReceiptParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3638,6 +4503,747 @@ func (siw *ServerInterfaceWrapper) RevokeInvitation(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListInvoices operation middleware
+func (siw *ServerInterfaceWrapper) ListInvoices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInvoicesParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "supplier_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "supplier_id", r.URL.Query(), &params.SupplierId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "supplier_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "supplier_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "purchase_order_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "purchase_order_id", r.URL.Query(), &params.PurchaseOrderId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "purchase_order_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "purchase_order_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "project_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "project_id", r.URL.Query(), &params.ProjectId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "project_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "project_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInvoices(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateInvoice operation middleware
+func (siw *ServerInterfaceWrapper) CreateInvoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateInvoiceParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateInvoice(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInvoice operation middleware
+func (siw *ServerInterfaceWrapper) GetInvoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetInvoiceParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInvoice(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateInvoice operation middleware
+func (siw *ServerInterfaceWrapper) UpdateInvoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateInvoiceParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateInvoice(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AuthorizeInvoice operation middleware
+func (siw *ServerInterfaceWrapper) AuthorizeInvoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AuthorizeInvoiceParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AuthorizeInvoice(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MatchInvoice operation middleware
+func (siw *ServerInterfaceWrapper) MatchInvoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params MatchInvoiceParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MatchInvoice(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPayments operation middleware
+func (siw *ServerInterfaceWrapper) ListPayments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPaymentsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPayments(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordPayment operation middleware
+func (siw *ServerInterfaceWrapper) RecordPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RecordPaymentParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordPayment(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReverseInvoice operation middleware
+func (siw *ServerInterfaceWrapper) ReverseInvoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReverseInvoiceParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReverseInvoice(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VoidInvoice operation middleware
+func (siw *ServerInterfaceWrapper) VoidInvoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params VoidInvoiceParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VoidInvoice(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMe operation middleware
 func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
 
@@ -3926,6 +5532,83 @@ func (siw *ServerInterfaceWrapper) CreateOrganization(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateOrganization(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReversePayment operation middleware
+func (siw *ServerInterfaceWrapper) ReversePayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReversePaymentParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReversePayment(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4634,6 +6317,83 @@ func (siw *ServerInterfaceWrapper) CancelPurchaseOrder(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ClosePurchaseOrder operation middleware
+func (siw *ServerInterfaceWrapper) ClosePurchaseOrder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ClosePurchaseOrderParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClosePurchaseOrder(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // IssuePurchaseOrder operation middleware
 func (siw *ServerInterfaceWrapper) IssuePurchaseOrder(w http.ResponseWriter, r *http.Request) {
 
@@ -4702,6 +6462,217 @@ func (siw *ServerInterfaceWrapper) IssuePurchaseOrder(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.IssuePurchaseOrder(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListReceipts operation middleware
+func (siw *ServerInterfaceWrapper) ListReceipts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListReceiptsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListReceipts(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateReceipt operation middleware
+func (siw *ServerInterfaceWrapper) CreateReceipt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateReceiptParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateReceipt(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ShortClosePurchaseOrder operation middleware
+func (siw *ServerInterfaceWrapper) ShortClosePurchaseOrder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ShortClosePurchaseOrderParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ShortClosePurchaseOrder(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5018,6 +6989,268 @@ func (siw *ServerInterfaceWrapper) SelectQuotation(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SelectQuotation(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetReceipt operation middleware
+func (siw *ServerInterfaceWrapper) GetReceipt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetReceiptParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReceipt(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateReceipt operation middleware
+func (siw *ServerInterfaceWrapper) UpdateReceipt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateReceiptParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateReceipt(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostReceipt operation middleware
+func (siw *ServerInterfaceWrapper) PostReceipt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PostReceiptParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostReceipt(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReverseReceipt operation middleware
+func (siw *ServerInterfaceWrapper) ReverseReceipt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReverseReceiptParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "X-Organization-Id" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Organization-Id")]; found {
+		var XOrganizationId OrganizationId
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Organization-Id", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Organization-Id", valueList[0], &XOrganizationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: "uuid"})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Organization-Id", Err: err})
+			return
+		}
+
+		params.XOrganizationId = XOrganizationId
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Organization-Id is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Organization-Id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReverseReceipt(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6413,6 +8646,63 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/audit-logs", wrapper.ListAuditLogs)
 	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/purchase-orders/{id}/short-close", wrapper.ShortClosePurchaseOrder)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/purchase-orders/{id}/close", wrapper.ClosePurchaseOrder)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/purchase-orders/{id}/receipts", wrapper.ListReceipts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/purchase-orders/{id}/receipts", wrapper.CreateReceipt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/receipts/{id}", wrapper.GetReceipt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/receipts/{id}", wrapper.UpdateReceipt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/receipts/{id}/post", wrapper.PostReceipt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/receipts/{id}/reverse", wrapper.ReverseReceipt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/invoices", wrapper.ListInvoices)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/invoices", wrapper.CreateInvoice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/invoices/{id}", wrapper.GetInvoice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/invoices/{id}", wrapper.UpdateInvoice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/invoices/{id}/match", wrapper.MatchInvoice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/invoices/{id}/void", wrapper.VoidInvoice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/invoices/{id}/authorize", wrapper.AuthorizeInvoice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/invoices/{id}/reverse", wrapper.ReverseInvoice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/invoices/{id}/payments", wrapper.ListPayments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/invoices/{id}/payments", wrapper.RecordPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payments/{id}/reverse", wrapper.ReversePayment)
+	})
 
 	return r
 }
@@ -7178,6 +9468,409 @@ func (response RevokeInvitationdefaultApplicationProblemPlusJSONResponse) VisitR
 	return err
 }
 
+type ListInvoicesRequestObject struct {
+	Params ListInvoicesParams
+}
+
+type ListInvoicesResponseObject interface {
+	VisitListInvoicesResponse(w http.ResponseWriter) error
+}
+
+type ListInvoices200JSONResponse InvoiceListResponse
+
+func (response ListInvoices200JSONResponse) VisitListInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoicesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListInvoicesdefaultApplicationProblemPlusJSONResponse) VisitListInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInvoiceRequestObject struct {
+	Params CreateInvoiceParams
+	Body   *CreateInvoiceJSONRequestBody
+}
+
+type CreateInvoiceResponseObject interface {
+	VisitCreateInvoiceResponse(w http.ResponseWriter) error
+}
+
+type CreateInvoice201JSONResponse InvoiceResponse
+
+func (response CreateInvoice201JSONResponse) VisitCreateInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInvoicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateInvoicedefaultApplicationProblemPlusJSONResponse) VisitCreateInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceRequestObject struct {
+	Id     Id `json:"id"`
+	Params GetInvoiceParams
+}
+
+type GetInvoiceResponseObject interface {
+	VisitGetInvoiceResponse(w http.ResponseWriter) error
+}
+
+type GetInvoice200JSONResponse InvoiceResponse
+
+func (response GetInvoice200JSONResponse) VisitGetInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetInvoicedefaultApplicationProblemPlusJSONResponse) VisitGetInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInvoiceRequestObject struct {
+	Id     Id `json:"id"`
+	Params UpdateInvoiceParams
+	Body   *UpdateInvoiceJSONRequestBody
+}
+
+type UpdateInvoiceResponseObject interface {
+	VisitUpdateInvoiceResponse(w http.ResponseWriter) error
+}
+
+type UpdateInvoice200JSONResponse InvoiceResponse
+
+func (response UpdateInvoice200JSONResponse) VisitUpdateInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInvoicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateInvoicedefaultApplicationProblemPlusJSONResponse) VisitUpdateInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthorizeInvoiceRequestObject struct {
+	Id     Id `json:"id"`
+	Params AuthorizeInvoiceParams
+}
+
+type AuthorizeInvoiceResponseObject interface {
+	VisitAuthorizeInvoiceResponse(w http.ResponseWriter) error
+}
+
+type AuthorizeInvoice200JSONResponse InvoiceResponse
+
+func (response AuthorizeInvoice200JSONResponse) VisitAuthorizeInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AuthorizeInvoicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AuthorizeInvoicedefaultApplicationProblemPlusJSONResponse) VisitAuthorizeInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MatchInvoiceRequestObject struct {
+	Id     Id `json:"id"`
+	Params MatchInvoiceParams
+}
+
+type MatchInvoiceResponseObject interface {
+	VisitMatchInvoiceResponse(w http.ResponseWriter) error
+}
+
+type MatchInvoice200JSONResponse InvoiceResponse
+
+func (response MatchInvoice200JSONResponse) VisitMatchInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MatchInvoicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response MatchInvoicedefaultApplicationProblemPlusJSONResponse) VisitMatchInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPaymentsRequestObject struct {
+	Id     Id `json:"id"`
+	Params ListPaymentsParams
+}
+
+type ListPaymentsResponseObject interface {
+	VisitListPaymentsResponse(w http.ResponseWriter) error
+}
+
+type ListPayments200JSONResponse PaymentListResponse
+
+func (response ListPayments200JSONResponse) VisitListPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPaymentsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListPaymentsdefaultApplicationProblemPlusJSONResponse) VisitListPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordPaymentRequestObject struct {
+	Id     Id `json:"id"`
+	Params RecordPaymentParams
+	Body   *RecordPaymentJSONRequestBody
+}
+
+type RecordPaymentResponseObject interface {
+	VisitRecordPaymentResponse(w http.ResponseWriter) error
+}
+
+type RecordPayment201JSONResponse PaymentResponse
+
+func (response RecordPayment201JSONResponse) VisitRecordPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordPaymentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RecordPaymentdefaultApplicationProblemPlusJSONResponse) VisitRecordPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReverseInvoiceRequestObject struct {
+	Id     Id `json:"id"`
+	Params ReverseInvoiceParams
+	Body   *ReverseInvoiceJSONRequestBody
+}
+
+type ReverseInvoiceResponseObject interface {
+	VisitReverseInvoiceResponse(w http.ResponseWriter) error
+}
+
+type ReverseInvoice200JSONResponse InvoiceResponse
+
+func (response ReverseInvoice200JSONResponse) VisitReverseInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReverseInvoicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReverseInvoicedefaultApplicationProblemPlusJSONResponse) VisitReverseInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidInvoiceRequestObject struct {
+	Id     Id `json:"id"`
+	Params VoidInvoiceParams
+	Body   *VoidInvoiceJSONRequestBody
+}
+
+type VoidInvoiceResponseObject interface {
+	VisitVoidInvoiceResponse(w http.ResponseWriter) error
+}
+
+type VoidInvoice200JSONResponse InvoiceResponse
+
+func (response VoidInvoice200JSONResponse) VisitVoidInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidInvoicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response VoidInvoicedefaultApplicationProblemPlusJSONResponse) VisitVoidInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMeRequestObject struct {
 }
 
@@ -7443,6 +10136,47 @@ type CreateOrganizationdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateOrganizationdefaultApplicationProblemPlusJSONResponse) VisitCreateOrganizationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReversePaymentRequestObject struct {
+	Id     Id `json:"id"`
+	Params ReversePaymentParams
+	Body   *ReversePaymentJSONRequestBody
+}
+
+type ReversePaymentResponseObject interface {
+	VisitReversePaymentResponse(w http.ResponseWriter) error
+}
+
+type ReversePayment200JSONResponse PaymentResponse
+
+func (response ReversePayment200JSONResponse) VisitReversePaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReversePaymentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReversePaymentdefaultApplicationProblemPlusJSONResponse) VisitReversePaymentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -7895,6 +10629,46 @@ func (response CancelPurchaseOrderdefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type ClosePurchaseOrderRequestObject struct {
+	Id     Id `json:"id"`
+	Params ClosePurchaseOrderParams
+}
+
+type ClosePurchaseOrderResponseObject interface {
+	VisitClosePurchaseOrderResponse(w http.ResponseWriter) error
+}
+
+type ClosePurchaseOrder200JSONResponse PurchaseOrderResponse
+
+func (response ClosePurchaseOrder200JSONResponse) VisitClosePurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClosePurchaseOrderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ClosePurchaseOrderdefaultApplicationProblemPlusJSONResponse) VisitClosePurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IssuePurchaseOrderRequestObject struct {
 	Id     Id `json:"id"`
 	Params IssuePurchaseOrderParams
@@ -7924,6 +10698,128 @@ type IssuePurchaseOrderdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response IssuePurchaseOrderdefaultApplicationProblemPlusJSONResponse) VisitIssuePurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReceiptsRequestObject struct {
+	Id     Id `json:"id"`
+	Params ListReceiptsParams
+}
+
+type ListReceiptsResponseObject interface {
+	VisitListReceiptsResponse(w http.ResponseWriter) error
+}
+
+type ListReceipts200JSONResponse ReceiptListResponse
+
+func (response ListReceipts200JSONResponse) VisitListReceiptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReceiptsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListReceiptsdefaultApplicationProblemPlusJSONResponse) VisitListReceiptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReceiptRequestObject struct {
+	Id     Id `json:"id"`
+	Params CreateReceiptParams
+	Body   *CreateReceiptJSONRequestBody
+}
+
+type CreateReceiptResponseObject interface {
+	VisitCreateReceiptResponse(w http.ResponseWriter) error
+}
+
+type CreateReceipt201JSONResponse ReceiptResponse
+
+func (response CreateReceipt201JSONResponse) VisitCreateReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReceiptdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateReceiptdefaultApplicationProblemPlusJSONResponse) VisitCreateReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShortClosePurchaseOrderRequestObject struct {
+	Id     Id `json:"id"`
+	Params ShortClosePurchaseOrderParams
+	Body   *ShortClosePurchaseOrderJSONRequestBody
+}
+
+type ShortClosePurchaseOrderResponseObject interface {
+	VisitShortClosePurchaseOrderResponse(w http.ResponseWriter) error
+}
+
+type ShortClosePurchaseOrder200JSONResponse PurchaseOrderResponse
+
+func (response ShortClosePurchaseOrder200JSONResponse) VisitShortClosePurchaseOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShortClosePurchaseOrderdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ShortClosePurchaseOrderdefaultApplicationProblemPlusJSONResponse) VisitShortClosePurchaseOrderResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -8128,6 +11024,169 @@ type SelectQuotationdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SelectQuotationdefaultApplicationProblemPlusJSONResponse) VisitSelectQuotationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReceiptRequestObject struct {
+	Id     Id `json:"id"`
+	Params GetReceiptParams
+}
+
+type GetReceiptResponseObject interface {
+	VisitGetReceiptResponse(w http.ResponseWriter) error
+}
+
+type GetReceipt200JSONResponse ReceiptResponse
+
+func (response GetReceipt200JSONResponse) VisitGetReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReceiptdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetReceiptdefaultApplicationProblemPlusJSONResponse) VisitGetReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReceiptRequestObject struct {
+	Id     Id `json:"id"`
+	Params UpdateReceiptParams
+	Body   *UpdateReceiptJSONRequestBody
+}
+
+type UpdateReceiptResponseObject interface {
+	VisitUpdateReceiptResponse(w http.ResponseWriter) error
+}
+
+type UpdateReceipt200JSONResponse ReceiptResponse
+
+func (response UpdateReceipt200JSONResponse) VisitUpdateReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReceiptdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateReceiptdefaultApplicationProblemPlusJSONResponse) VisitUpdateReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostReceiptRequestObject struct {
+	Id     Id `json:"id"`
+	Params PostReceiptParams
+	Body   *PostReceiptJSONRequestBody
+}
+
+type PostReceiptResponseObject interface {
+	VisitPostReceiptResponse(w http.ResponseWriter) error
+}
+
+type PostReceipt200JSONResponse ReceiptResponse
+
+func (response PostReceipt200JSONResponse) VisitPostReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostReceiptdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PostReceiptdefaultApplicationProblemPlusJSONResponse) VisitPostReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReverseReceiptRequestObject struct {
+	Id     Id `json:"id"`
+	Params ReverseReceiptParams
+	Body   *ReverseReceiptJSONRequestBody
+}
+
+type ReverseReceiptResponseObject interface {
+	VisitReverseReceiptResponse(w http.ResponseWriter) error
+}
+
+type ReverseReceipt200JSONResponse ReceiptResponse
+
+func (response ReverseReceipt200JSONResponse) VisitReverseReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReverseReceiptdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReverseReceiptdefaultApplicationProblemPlusJSONResponse) VisitReverseReceiptResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -8934,6 +11993,36 @@ type StrictServerInterface interface {
 	// RevokeInvitation Withdraw an invitation
 	// (POST /invitations/{id}/revoke)
 	RevokeInvitation(ctx context.Context, request RevokeInvitationRequestObject) (RevokeInvitationResponseObject, error)
+	// ListInvoices List invoices
+	// (GET /invoices)
+	ListInvoices(ctx context.Context, request ListInvoicesRequestObject) (ListInvoicesResponseObject, error)
+	// CreateInvoice Enter a supplier invoice
+	// (POST /invoices)
+	CreateInvoice(ctx context.Context, request CreateInvoiceRequestObject) (CreateInvoiceResponseObject, error)
+	// GetInvoice Get an invoice with its lines and latest match
+	// (GET /invoices/{id})
+	GetInvoice(ctx context.Context, request GetInvoiceRequestObject) (GetInvoiceResponseObject, error)
+	// UpdateInvoice Correct an invoice
+	// (PATCH /invoices/{id})
+	UpdateInvoice(ctx context.Context, request UpdateInvoiceRequestObject) (UpdateInvoiceResponseObject, error)
+	// AuthorizeInvoice Authorize an invoice for payment
+	// (POST /invoices/{id}/authorize)
+	AuthorizeInvoice(ctx context.Context, request AuthorizeInvoiceRequestObject) (AuthorizeInvoiceResponseObject, error)
+	// MatchInvoice Compare an invoice with its order and receipts
+	// (POST /invoices/{id}/match)
+	MatchInvoice(ctx context.Context, request MatchInvoiceRequestObject) (MatchInvoiceResponseObject, error)
+	// ListPayments List the payments of an invoice
+	// (GET /invoices/{id}/payments)
+	ListPayments(ctx context.Context, request ListPaymentsRequestObject) (ListPaymentsResponseObject, error)
+	// RecordPayment Record a payment made at the bank
+	// (POST /invoices/{id}/payments)
+	RecordPayment(ctx context.Context, request RecordPaymentRequestObject) (RecordPaymentResponseObject, error)
+	// ReverseInvoice Undo an authorized invoice
+	// (POST /invoices/{id}/reverse)
+	ReverseInvoice(ctx context.Context, request ReverseInvoiceRequestObject) (ReverseInvoiceResponseObject, error)
+	// VoidInvoice Discard an invoice before authorization
+	// (POST /invoices/{id}/void)
+	VoidInvoice(ctx context.Context, request VoidInvoiceRequestObject) (VoidInvoiceResponseObject, error)
 	// GetMe Current user and their active organizations
 	// (GET /me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -8955,6 +12044,9 @@ type StrictServerInterface interface {
 	// CreateOrganization Create an organization with the caller as its first tenant admin
 	// (POST /organizations)
 	CreateOrganization(ctx context.Context, request CreateOrganizationRequestObject) (CreateOrganizationResponseObject, error)
+	// ReversePayment Undo a payment record
+	// (POST /payments/{id}/reverse)
+	ReversePayment(ctx context.Context, request ReversePaymentRequestObject) (ReversePaymentResponseObject, error)
 	// ListPermissions What the caller may do in this organization
 	// (GET /permissions)
 	ListPermissions(ctx context.Context, request ListPermissionsRequestObject) (ListPermissionsResponseObject, error)
@@ -8988,9 +12080,21 @@ type StrictServerInterface interface {
 	// CancelPurchaseOrder Cancel an order
 	// (POST /purchase-orders/{id}/cancel)
 	CancelPurchaseOrder(ctx context.Context, request CancelPurchaseOrderRequestObject) (CancelPurchaseOrderResponseObject, error)
+	// ClosePurchaseOrder Close a finished order
+	// (POST /purchase-orders/{id}/close)
+	ClosePurchaseOrder(ctx context.Context, request ClosePurchaseOrderRequestObject) (ClosePurchaseOrderResponseObject, error)
 	// IssuePurchaseOrder Issue an approved order
 	// (POST /purchase-orders/{id}/issue)
 	IssuePurchaseOrder(ctx context.Context, request IssuePurchaseOrderRequestObject) (IssuePurchaseOrderResponseObject, error)
+	// ListReceipts List the receipts of an order
+	// (GET /purchase-orders/{id}/receipts)
+	ListReceipts(ctx context.Context, request ListReceiptsRequestObject) (ListReceiptsResponseObject, error)
+	// CreateReceipt Save a draft receipt
+	// (POST /purchase-orders/{id}/receipts)
+	CreateReceipt(ctx context.Context, request CreateReceiptRequestObject) (CreateReceiptResponseObject, error)
+	// ShortClosePurchaseOrder End the delivery of everything outstanding
+	// (POST /purchase-orders/{id}/short-close)
+	ShortClosePurchaseOrder(ctx context.Context, request ShortClosePurchaseOrderRequestObject) (ShortClosePurchaseOrderResponseObject, error)
 	// SubmitPurchaseOrder Start the approval of an order
 	// (POST /purchase-orders/{id}/submit-for-approval)
 	SubmitPurchaseOrder(ctx context.Context, request SubmitPurchaseOrderRequestObject) (SubmitPurchaseOrderResponseObject, error)
@@ -9006,6 +12110,18 @@ type StrictServerInterface interface {
 	// SelectQuotation Choose the quotation to order
 	// (POST /quotations/{id}/select)
 	SelectQuotation(ctx context.Context, request SelectQuotationRequestObject) (SelectQuotationResponseObject, error)
+	// GetReceipt Get a receipt
+	// (GET /receipts/{id})
+	GetReceipt(ctx context.Context, request GetReceiptRequestObject) (GetReceiptResponseObject, error)
+	// UpdateReceipt Edit a draft receipt
+	// (PATCH /receipts/{id})
+	UpdateReceipt(ctx context.Context, request UpdateReceiptRequestObject) (UpdateReceiptResponseObject, error)
+	// PostReceipt Post a receipt
+	// (POST /receipts/{id}/post)
+	PostReceipt(ctx context.Context, request PostReceiptRequestObject) (PostReceiptResponseObject, error)
+	// ReverseReceipt Undo a posted receipt
+	// (POST /receipts/{id}/reverse)
+	ReverseReceipt(ctx context.Context, request ReverseReceiptRequestObject) (ReverseReceiptResponseObject, error)
 	// ListRequisitions List visible requisitions
 	// (GET /requisitions)
 	ListRequisitions(ctx context.Context, request ListRequisitionsRequestObject) (ListRequisitionsResponseObject, error)
@@ -9672,6 +12788,309 @@ func (sh *strictHandler) RevokeInvitation(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ListInvoices operation middleware
+func (sh *strictHandler) ListInvoices(w http.ResponseWriter, r *http.Request, params ListInvoicesParams) {
+	var request ListInvoicesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListInvoices(ctx, request.(ListInvoicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListInvoices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListInvoicesResponseObject); ok {
+		if err := validResponse.VisitListInvoicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateInvoice operation middleware
+func (sh *strictHandler) CreateInvoice(w http.ResponseWriter, r *http.Request, params CreateInvoiceParams) {
+	var request CreateInvoiceRequestObject
+
+	request.Params = params
+
+	var body CreateInvoiceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateInvoice(ctx, request.(CreateInvoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateInvoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateInvoiceResponseObject); ok {
+		if err := validResponse.VisitCreateInvoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetInvoice operation middleware
+func (sh *strictHandler) GetInvoice(w http.ResponseWriter, r *http.Request, id Id, params GetInvoiceParams) {
+	var request GetInvoiceRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInvoice(ctx, request.(GetInvoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInvoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInvoiceResponseObject); ok {
+		if err := validResponse.VisitGetInvoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateInvoice operation middleware
+func (sh *strictHandler) UpdateInvoice(w http.ResponseWriter, r *http.Request, id Id, params UpdateInvoiceParams) {
+	var request UpdateInvoiceRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body UpdateInvoiceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateInvoice(ctx, request.(UpdateInvoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateInvoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateInvoiceResponseObject); ok {
+		if err := validResponse.VisitUpdateInvoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AuthorizeInvoice operation middleware
+func (sh *strictHandler) AuthorizeInvoice(w http.ResponseWriter, r *http.Request, id Id, params AuthorizeInvoiceParams) {
+	var request AuthorizeInvoiceRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AuthorizeInvoice(ctx, request.(AuthorizeInvoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AuthorizeInvoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AuthorizeInvoiceResponseObject); ok {
+		if err := validResponse.VisitAuthorizeInvoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MatchInvoice operation middleware
+func (sh *strictHandler) MatchInvoice(w http.ResponseWriter, r *http.Request, id Id, params MatchInvoiceParams) {
+	var request MatchInvoiceRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MatchInvoice(ctx, request.(MatchInvoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MatchInvoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MatchInvoiceResponseObject); ok {
+		if err := validResponse.VisitMatchInvoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPayments operation middleware
+func (sh *strictHandler) ListPayments(w http.ResponseWriter, r *http.Request, id Id, params ListPaymentsParams) {
+	var request ListPaymentsRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPayments(ctx, request.(ListPaymentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPayments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPaymentsResponseObject); ok {
+		if err := validResponse.VisitListPaymentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordPayment operation middleware
+func (sh *strictHandler) RecordPayment(w http.ResponseWriter, r *http.Request, id Id, params RecordPaymentParams) {
+	var request RecordPaymentRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body RecordPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordPayment(ctx, request.(RecordPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordPaymentResponseObject); ok {
+		if err := validResponse.VisitRecordPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReverseInvoice operation middleware
+func (sh *strictHandler) ReverseInvoice(w http.ResponseWriter, r *http.Request, id Id, params ReverseInvoiceParams) {
+	var request ReverseInvoiceRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body ReverseInvoiceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReverseInvoice(ctx, request.(ReverseInvoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReverseInvoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReverseInvoiceResponseObject); ok {
+		if err := validResponse.VisitReverseInvoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VoidInvoice operation middleware
+func (sh *strictHandler) VoidInvoice(w http.ResponseWriter, r *http.Request, id Id, params VoidInvoiceParams) {
+	var request VoidInvoiceRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body VoidInvoiceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VoidInvoice(ctx, request.(VoidInvoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VoidInvoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VoidInvoiceResponseObject); ok {
+		if err := validResponse.VisitVoidInvoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMe operation middleware
 func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	var request GetMeRequestObject
@@ -9866,6 +13285,40 @@ func (sh *strictHandler) CreateOrganization(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateOrganizationResponseObject); ok {
 		if err := validResponse.VisitCreateOrganizationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReversePayment operation middleware
+func (sh *strictHandler) ReversePayment(w http.ResponseWriter, r *http.Request, id Id, params ReversePaymentParams) {
+	var request ReversePaymentRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body ReversePaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReversePayment(ctx, request.(ReversePaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReversePayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReversePaymentResponseObject); ok {
+		if err := validResponse.VisitReversePaymentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -10207,6 +13660,33 @@ func (sh *strictHandler) CancelPurchaseOrder(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// ClosePurchaseOrder operation middleware
+func (sh *strictHandler) ClosePurchaseOrder(w http.ResponseWriter, r *http.Request, id Id, params ClosePurchaseOrderParams) {
+	var request ClosePurchaseOrderRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ClosePurchaseOrder(ctx, request.(ClosePurchaseOrderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ClosePurchaseOrder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ClosePurchaseOrderResponseObject); ok {
+		if err := validResponse.VisitClosePurchaseOrderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // IssuePurchaseOrder operation middleware
 func (sh *strictHandler) IssuePurchaseOrder(w http.ResponseWriter, r *http.Request, id Id, params IssuePurchaseOrderParams) {
 	var request IssuePurchaseOrderRequestObject
@@ -10227,6 +13707,101 @@ func (sh *strictHandler) IssuePurchaseOrder(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(IssuePurchaseOrderResponseObject); ok {
 		if err := validResponse.VisitIssuePurchaseOrderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListReceipts operation middleware
+func (sh *strictHandler) ListReceipts(w http.ResponseWriter, r *http.Request, id Id, params ListReceiptsParams) {
+	var request ListReceiptsRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListReceipts(ctx, request.(ListReceiptsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListReceipts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListReceiptsResponseObject); ok {
+		if err := validResponse.VisitListReceiptsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateReceipt operation middleware
+func (sh *strictHandler) CreateReceipt(w http.ResponseWriter, r *http.Request, id Id, params CreateReceiptParams) {
+	var request CreateReceiptRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body CreateReceiptJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateReceipt(ctx, request.(CreateReceiptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateReceipt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateReceiptResponseObject); ok {
+		if err := validResponse.VisitCreateReceiptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ShortClosePurchaseOrder operation middleware
+func (sh *strictHandler) ShortClosePurchaseOrder(w http.ResponseWriter, r *http.Request, id Id, params ShortClosePurchaseOrderParams) {
+	var request ShortClosePurchaseOrderRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body ShortClosePurchaseOrderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ShortClosePurchaseOrder(ctx, request.(ShortClosePurchaseOrderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ShortClosePurchaseOrder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ShortClosePurchaseOrderResponseObject); ok {
+		if err := validResponse.VisitShortClosePurchaseOrderResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -10390,6 +13965,135 @@ func (sh *strictHandler) SelectQuotation(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SelectQuotationResponseObject); ok {
 		if err := validResponse.VisitSelectQuotationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReceipt operation middleware
+func (sh *strictHandler) GetReceipt(w http.ResponseWriter, r *http.Request, id Id, params GetReceiptParams) {
+	var request GetReceiptRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReceipt(ctx, request.(GetReceiptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReceipt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReceiptResponseObject); ok {
+		if err := validResponse.VisitGetReceiptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateReceipt operation middleware
+func (sh *strictHandler) UpdateReceipt(w http.ResponseWriter, r *http.Request, id Id, params UpdateReceiptParams) {
+	var request UpdateReceiptRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body UpdateReceiptJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateReceipt(ctx, request.(UpdateReceiptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateReceipt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateReceiptResponseObject); ok {
+		if err := validResponse.VisitUpdateReceiptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostReceipt operation middleware
+func (sh *strictHandler) PostReceipt(w http.ResponseWriter, r *http.Request, id Id, params PostReceiptParams) {
+	var request PostReceiptRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body PostReceiptJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostReceipt(ctx, request.(PostReceiptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostReceipt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostReceiptResponseObject); ok {
+		if err := validResponse.VisitPostReceiptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReverseReceipt operation middleware
+func (sh *strictHandler) ReverseReceipt(w http.ResponseWriter, r *http.Request, id Id, params ReverseReceiptParams) {
+	var request ReverseReceiptRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body ReverseReceiptJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReverseReceipt(ctx, request.(ReverseReceiptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReverseReceipt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReverseReceiptResponseObject); ok {
+		if err := validResponse.VisitReverseReceiptResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -10950,144 +14654,188 @@ func (sh *strictHandler) PublishWorkflowVersion(w http.ResponseWriter, r *http.R
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"9XW2qcerx/8/AA==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

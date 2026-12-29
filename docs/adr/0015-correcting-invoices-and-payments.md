@@ -6,7 +6,7 @@ Status: accepted · Date: 2026-12-29
 The specification forbids destructive edits but defines no way to correct an authorized invoice or a wrongly recorded payment ([Q1 and Q2](../product/OPEN_QUESTIONS.md)). Mistakes will happen, so both need a way out before slice 5.
 
 ## Decision
-- A **payment** can be reversed with a reason. Its row stays, marked `REVERSED`, and no longer counts as paid. Its reference may be used again.
+- A **payment** can be reversed with a reason. Its row stays, marked `REVERSED`, and no longer counts as paid. Its reference may be used again on that invoice.
 - An **authorized invoice** can be reversed with a reason, once nothing is paid on it. The new state is `REVERSED`, which is final. The corrected invoice is entered as a new one, so the supplier's number becomes free again.
 - Reversing an invoice writes one `REVERSE_RECOGNITION` movement that undoes the exact amounts of its `RECOGNIZE` movement, and frees the received quantities it used.
 - Reversing a payment on a `CLOSED` order reopens the order to `RECEIVED`.

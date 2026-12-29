@@ -33,6 +33,11 @@ const (
 	POManage          Permission = "po.manage"
 	POIssue           Permission = "po.issue"
 	PORead            Permission = "po.read"
+	ReceiptPost       Permission = "receipt.post"
+	InvoiceEnter      Permission = "invoice.enter"
+	InvoiceRead       Permission = "invoice.read"
+	InvoiceAuthorize  Permission = "invoice.authorize"
+	PaymentRecord     Permission = "payment.record"
 )
 
 // Reach is how far a permission extends.
@@ -79,20 +84,20 @@ func Catalogue() map[Role]map[Permission]Reach {
 		},
 		ProcurementOfficer: {
 			ProjectRead: Org, RequisitionRead: Org, SupplierManage: Org, SupplierRead: Org,
-			QuotationManage: Org, QuotationRead: Org, POManage: Org, POIssue: Org, PORead: Org, "invoice.read": Org,
+			QuotationManage: Org, QuotationRead: Org, POManage: Org, POIssue: Org, PORead: Org, InvoiceRead: Org,
 		},
-		Receiver: {ProjectRead: Project, PORead: Project, "receipt.post": Project},
+		Receiver: {ProjectRead: Project, PORead: Project, ReceiptPost: Project},
 		FinanceApprover: {
 			ProjectRead: Org, BudgetRead: Org, BudgetAdjust: Org, BudgetCreate: Org, BudgetApprove: Org,
 			RequisitionRead: Org, ApprovalDecide: Org, SupplierRead: Org, QuotationRead: Org, PORead: Org,
-			"invoice.enter": Org, "invoice.read": Org, "invoice.authorize": Org,
+			InvoiceEnter: Org, InvoiceRead: Org, InvoiceAuthorize: Org,
 		},
 		PaymentRecorder: {
-			ProjectRead: Org, SupplierRead: Org, PORead: Org, "invoice.enter": Org, "invoice.read": Org, "payment.record": Org,
+			ProjectRead: Org, SupplierRead: Org, PORead: Org, InvoiceEnter: Org, InvoiceRead: Org, PaymentRecord: Org,
 		},
 		Auditor: {
 			ProjectRead: Org, BudgetRead: Org, RequisitionRead: Org, SupplierRead: Org, QuotationRead: Org, PORead: Org,
-			"invoice.read": Org, AuditRead: Org,
+			InvoiceRead: Org, AuditRead: Org,
 		},
 	}
 }

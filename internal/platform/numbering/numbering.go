@@ -18,6 +18,7 @@ type Document struct{ key, prefix string }
 var (
 	Requisition   = Document{key: "REQUISITION", prefix: "PR"}
 	PurchaseOrder = Document{key: "PURCHASE_ORDER", prefix: "PO"}
+	GoodsReceipt  = Document{key: "GOODS_RECEIPT", prefix: "GR"}
 )
 
 // Next takes the next number. The counter stays locked until the transaction ends, so call

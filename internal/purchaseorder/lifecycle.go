@@ -160,7 +160,7 @@ func (s *Service) Cancel(ctx context.Context, scope database.Scope, key string, 
 		case stateDraft, statePendingApproval, stateApproved:
 			err = s.approvals.Cancel(ctx, tx, scope.OrganizationID, openapi.SubjectTypePURCHASEORDER, id)
 		case stateIssued:
-			err = s.releaseCommitment(ctx, tx, scope, actor, row)
+			err = s.cancelIssued(ctx, tx, scope, actor, id)
 		default:
 			err = apperr.Conflict("invalid_state", "This purchase order can no longer be cancelled.")
 		}
@@ -173,20 +173,6 @@ func (s *Service) Cancel(ctx context.Context, scope database.Scope, key string, 
 		details := map[string]any{"from": row.State, "reason": reason}
 		return recordAndPublish(ctx, tx, scope, "purchase_order.cancel", "po.cancelled", id, details)
 	})
-}
-
-func (s *Service) releaseCommitment(ctx context.Context, tx pgx.Tx, scope database.Scope, actor authorization.Actor, row store.LockOrderRow) error {
-	if err := actor.Require(authorization.POIssue); err != nil {
-		return err
-	}
-	if err := s.ledger.ReleaseCommitment(ctx, tx, scope, row.BudgetID, row.ID, row.GrossMinor); err != nil {
-		return err
-	}
-	err := store.New(tx).ReleaseLines(ctx, store.ReleaseLinesParams{OrganizationID: scope.OrganizationID, PurchaseOrderID: row.ID})
-	if err != nil {
-		return fmt.Errorf("release lines: %w", err)
-	}
-	return nil
 }
 
 // Approvals reacts to decisions about orders. It implements workflow.SubjectHandler.

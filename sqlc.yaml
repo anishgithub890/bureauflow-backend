@@ -108,3 +108,31 @@ sql:
       go:
         <<: *shared
         out: internal/platform/numbering/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/calendar.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/platform/calendar/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/receiving.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/receiving/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/invoice.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/invoice/store
+  - engine: postgresql
+    schema: [queries/bootstrap, migrations]
+    queries: queries/payment.sql
+    gen:
+      go:
+        <<: *shared
+        out: internal/payment/store

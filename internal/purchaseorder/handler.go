@@ -111,3 +111,29 @@ func (h *Handler) CancelPurchaseOrder(ctx context.Context, r openapi.CancelPurch
 	}
 	return openapi.CancelPurchaseOrder200JSONResponse{Data: view}, nil
 }
+
+// ShortClosePurchaseOrder implements openapi.StrictServerInterface.
+func (h *Handler) ShortClosePurchaseOrder(ctx context.Context, r openapi.ShortClosePurchaseOrderRequestObject) (openapi.ShortClosePurchaseOrderResponseObject, error) {
+	principal, err := identity.FromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	view, err := h.service.ShortClose(ctx, principal.Scope(r.Params.XOrganizationId), r.Params.IdempotencyKey, r.Id, r.Body.Reason)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.ShortClosePurchaseOrder200JSONResponse{Data: view}, nil
+}
+
+// ClosePurchaseOrder implements openapi.StrictServerInterface.
+func (h *Handler) ClosePurchaseOrder(ctx context.Context, r openapi.ClosePurchaseOrderRequestObject) (openapi.ClosePurchaseOrderResponseObject, error) {
+	principal, err := identity.FromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	view, err := h.service.Close(ctx, principal.Scope(r.Params.XOrganizationId), r.Params.IdempotencyKey, r.Id)
+	if err != nil {
+		return nil, err
+	}
+	return openapi.ClosePurchaseOrder200JSONResponse{Data: view}, nil
+}

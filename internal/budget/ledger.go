@@ -20,12 +20,16 @@ const (
 	sourceRequisition = "REQUISITION"
 	sourceSelection   = "QUOTE_SELECTION"
 	sourceOrder       = "PURCHASE_ORDER"
+	sourceShortClose  = "SHORT_CLOSE"
+	sourceInvoice     = "INVOICE"
 
 	movementAllocate = "ALLOCATE"
 	movementReserve  = "RESERVE"
 	movementRelease  = "RELEASE_RESERVATION"
 	movementCommit   = "COMMIT"
 	movementUncommit = "RELEASE_COMMITMENT"
+	movementSpend    = "RECOGNIZE"
+	movementUnspend  = "REVERSE_RECOGNITION"
 )
 
 // Ledger moves budget for other modules, inside their transactions. A database trigger
@@ -101,6 +105,31 @@ func (Ledger) ReleaseCommitment(ctx context.Context, tx pgx.Tx, scope database.S
 	return insert(ctx, tx, scope, store.InsertMovementParams{
 		BudgetID: budgetID, MovementType: movementUncommit, SourceType: sourceOrder,
 		SourceID: orderID, CommittedDelta: -amount,
+	})
+}
+
+// ReleaseShortClosed returns the commitment of goods that will no longer be delivered.
+func (Ledger) ReleaseShortClosed(ctx context.Context, tx pgx.Tx, scope database.Scope, budgetID, shortCloseID uuid.UUID, amount int64) error {
+	return insert(ctx, tx, scope, store.InsertMovementParams{
+		BudgetID: budgetID, MovementType: movementUncommit, SourceType: sourceShortClose,
+		SourceID: shortCloseID, CommittedDelta: -amount,
+	})
+}
+
+// Recognize turns an authorized invoice into spending and releases the commitment it
+// covers. The two can differ by a few fils of rounding.
+func (Ledger) Recognize(ctx context.Context, tx pgx.Tx, scope database.Scope, budgetID, invoiceID uuid.UUID, released, spent int64) error {
+	return insert(ctx, tx, scope, store.InsertMovementParams{
+		BudgetID: budgetID, MovementType: movementSpend, SourceType: sourceInvoice,
+		SourceID: invoiceID, CommittedDelta: -released, SpentDelta: spent,
+	})
+}
+
+// ReverseRecognition undoes exactly what Recognize did.
+func (Ledger) ReverseRecognition(ctx context.Context, tx pgx.Tx, scope database.Scope, budgetID, invoiceID uuid.UUID, released, spent int64) error {
+	return insert(ctx, tx, scope, store.InsertMovementParams{
+		BudgetID: budgetID, MovementType: movementUnspend, SourceType: sourceInvoice,
+		SourceID: invoiceID, CommittedDelta: released, SpentDelta: -spent,
 	})
 }
 

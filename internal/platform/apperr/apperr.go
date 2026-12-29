@@ -36,6 +36,11 @@ func Forbidden(detail string) *Error {
 	return &Error{Status: http.StatusForbidden, Code: "forbidden", Detail: detail}
 }
 
+// SeparationOfDuties refuses a second step to the person who did the first one.
+func SeparationOfDuties(detail string) *Error {
+	return &Error{Status: http.StatusForbidden, Code: "separation_of_duties", Detail: detail}
+}
+
 // Unauthenticated means there is no usable access token.
 func Unauthenticated() *Error {
 	return &Error{Status: http.StatusUnauthorized, Code: "unauthenticated"}
